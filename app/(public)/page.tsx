@@ -40,7 +40,7 @@ const jsonLd = {
             logo: 'https://himatifa.or.id/himatifabg.png',
             address: {
                 '@type': 'PostalAddress',
-                streetAddress: 'Jl. Sutorejo No. 59, Gedung G Lt. 3',
+                streetAddress: 'Jl. Sutorejo No. 59, Gedung F Lt. 3',
                 addressLocality: 'Surabaya',
                 addressRegion: 'Jawa Timur',
                 postalCode: '60113',

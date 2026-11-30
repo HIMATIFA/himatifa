@@ -236,7 +236,7 @@ export default function AboutPage() {
 
                             <div className="mt-5 rounded-xl bg-slate-50 p-3.5 border border-slate-200/60 text-xs text-slate-600">
                                 <span className="font-bold text-slate-900 block mb-0.5">Sekretariat Resmi:</span>
-                                Gedung G Lantai 3, FT UMSURA, Jl. Sutorejo No. 59, Surabaya.
+                                Gedung F Lantai 3, FT UMSURA, Jl. Sutorejo No. 59, Surabaya.
                             </div>
                         </div>
                     </motion.div>

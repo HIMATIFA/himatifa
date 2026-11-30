@@ -435,7 +435,7 @@ export default function HomeClient() {
                                         <span>Est. 10 Oktober 2020</span>
                                     </div>
                                     <p className="text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
-                                        Wadah sinergi mahasiswa Informatika UM Surabaya dalam menumbuhkan inovasi karya, kepemimpinan, dan jejaring teknologi nasional.
+                                        Wadah sinergi mahasiswa Informatika UMSURA dalam menumbuhkan inovasi karya, kepemimpinan, dan jejaring teknologi nasional.
                                     </p>
                                 </div>
                             </div>
@@ -693,7 +693,7 @@ export default function HomeClient() {
                                 Agenda <span className="text-blue-600">Kegiatan</span>
                             </h2>
                             <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600 font-normal max-w-2xl">
-                                Ikuti beragam kegiatan akademik, workshop teknologi, pengabdian, dan ajang kolaborasi mahasiswa Informatika UM Surabaya.
+                                Ikuti beragam kegiatan akademik, workshop teknologi, pengabdian, dan ajang kolaborasi mahasiswa Informatika UMSURA.
                             </p>
                         </div>
 
@@ -775,7 +775,7 @@ export default function HomeClient() {
                                                     {event.title}
                                                 </h3>
                                                 <p className="text-xs sm:text-sm leading-relaxed text-slate-600 font-normal line-clamp-2">
-                                                    {event.description || 'Agenda resmi kegiatan Himpunan Mahasiswa Informatika UM Surabaya.'}
+                                                    {event.description || 'Agenda resmi kegiatan Himpunan Mahasiswa Informatika UMSURA.'}
                                                 </p>
                                             </div>
 

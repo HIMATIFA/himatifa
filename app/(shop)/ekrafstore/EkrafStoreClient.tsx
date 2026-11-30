@@ -99,7 +99,7 @@ const csFaqPresets = [
     },
     {
         q: 'Kapan PDH & Lanyard siap diambil?',
-        a: 'Untuk Pre-Order PDH estimasi produksi 2-3 minggu. Untuk Lanyard ready stock bisa langsung diambil di Sekretariat HIMATIFA Gedung G Lt. 3.'
+        a: 'Untuk Pre-Order PDH estimasi produksi 2-3 minggu. Untuk Lanyard ready stock bisa langsung diambil di Sekretariat HIMATIFA Gedung F Lt. 3.'
     }
 ]
 

@@ -703,7 +703,7 @@ export default function AdminAgendaPage() {
                                         type="text"
                                         value={formData.location}
                                         onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                                        placeholder="Auditorium Gedung G UMSURA"
+                                        placeholder="Auditorium Gedung F UMSURA"
                                         className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     />
                                 </div>

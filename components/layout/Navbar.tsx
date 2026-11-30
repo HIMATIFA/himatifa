@@ -148,7 +148,7 @@ export function Navbar() {
                                         />
                                         <div className="flex flex-col">
                                             <span className="text-sm font-extrabold text-white leading-none">HIMATIFA</span>
-                                            <span className="text-[9px] font-medium text-slate-400 mt-0.5">UM Surabaya</span>
+                                            <span className="text-[9px] font-medium text-slate-400 mt-0.5">UMSURA</span>
                                         </div>
                                     </div>
                                     <button

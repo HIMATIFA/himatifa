@@ -332,7 +332,7 @@ export default function OrderDetailPage() {
                                     : isExpired
                                         ? 'Pesanan tidak lagi aktif. Silakan pesan ulang produk dari katalog Ekraf Store.'
                                         : activePaymentMethod === 'cod'
-                                            ? 'Tunjukkan ID pesanan ini ke pengurus di Sekretariat HIMATIFA Gedung G Lt. 3.'
+                                            ? 'Tunjukkan ID pesanan ini ke pengurus di Sekretariat HIMATIFA Gedung F Lt. 3.'
                                             : `Pembayaran berlaku hingga: ${expiryDateFormatted}`}
                             </p>
                         </div>
@@ -481,7 +481,7 @@ export default function OrderDetailPage() {
                                         Sekretariat Fisik
                                     </span>
                                     <p className="font-semibold text-slate-800 mt-0.5 leading-relaxed">
-                                        Sekretariat HIMATIFA UMSURA, Gedung G Lt. 3, Kampus Sutorejo No. 59, Surabaya.
+                                        Sekretariat HIMATIFA UMSURA, Gedung F Lt. 3, Kampus Sutorejo No. 59, Surabaya.
                                     </p>
                                 </div>
                             </div>
@@ -701,7 +701,7 @@ export default function OrderDetailPage() {
                                     <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-xs text-slate-300 leading-relaxed">
                                         <p className="font-bold text-white mb-2">Langkah Pembayaran di Sekre:</p>
                                         <ol className="list-decimal pl-4 space-y-1 text-slate-300">
-                                            <li>Kunjungi Gedung G Lt. 3 Sekretariat HIMATIFA UMSURA.</li>
+                                            <li>Kunjungi Gedung F Lt. 3 Sekretariat HIMATIFA UMSURA.</li>
                                             <li>
                                                 Tunjukkan kode pesanan <strong>{orderId}</strong>.
                                             </li>

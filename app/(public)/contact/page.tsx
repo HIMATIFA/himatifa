@@ -158,7 +158,7 @@ export default function ContactPage() {
                                 </div>
 
                                 <p className="mt-4 text-xs sm:text-sm leading-relaxed text-slate-300 font-medium">
-                                    Gedung G Lantai 3, FT Universitas Muhammadiyah Surabaya.<br />
+                                    Gedung F Lantai 3, FT Universitas Muhammadiyah Surabaya.<br />
                                     Jl. Sutorejo No. 59, Mulyorejo, Surabaya, Jawa Timur 60113.
                                 </p>
 

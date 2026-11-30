@@ -97,7 +97,7 @@ export function Footer() {
                                     <MapPin className="size-4" />
                                 </div>
                                 <span className="leading-relaxed">
-                                    Gedung G Lt. 3, Universitas Muhammadiyah Surabaya<br />
+                                    Gedung F Lt. 3, Universitas Muhammadiyah Surabaya<br />
                                     Jl. Sutorejo No.59, Surabaya 60113
                                 </span>
                             </li>
