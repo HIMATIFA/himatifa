@@ -50,7 +50,7 @@ export default function AdminPengaturanPage() {
         tagline: 'Himpunan Mahasiswa Teknik Informatika',
         description: 'Website resmi Himpunan Mahasiswa S1 Teknik Informatika Universitas Muhammadiyah Surabaya.',
         email: 'himatifa@um-surabaya.ac.id',
-        phone: '+62 812-3456-7890',
+        phone: '+62 896-0126-1250',
         address: 'Jl. Sutorejo No.59, Dukuh Sutorejo, Kec. Mulyorejo, Surabaya, Jawa Timur 60113',
     })
 

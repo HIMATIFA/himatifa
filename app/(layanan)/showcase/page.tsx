@@ -495,7 +495,7 @@ export default function ShowcasePage() {
 
                                 <div className="mt-6 flex flex-col gap-2">
                                     <a
-                                        href="https://wa.me/6281234567890?text=Halo%20Admin%20HIMATIFA,%20saya%20ingin%20mengajukan%20karya%20proyek%20untuk%20Showcase%20Mahasiswa."
+                                        href="https://wa.me/6289601261250?text=Halo%20Admin%20HIMATIFA,%20saya%20ingin%20mengajukan%20karya%20proyek%20untuk%20Showcase%20Mahasiswa."
                                         target="_blank"
                                         rel="noreferrer"
                                         className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-500 transition"

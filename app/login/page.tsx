@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useActionState } from 'react'
+import { useState, useEffect, useActionState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -14,13 +14,94 @@ import {
     AlertCircle,
     ShieldCheck,
     CheckCircle2,
-    KeyRound
+    KeyRound,
+    ShieldAlert,
+    Clock
 } from 'lucide-react'
-import { loginAction } from '../actions/auth'
+import { loginAction, type LoginActionState } from '../actions/auth'
+
+const LOCKOUT_STORAGE_KEY = 'himatifa_login_lockout_until'
+const ATTEMPTS_STORAGE_KEY = 'himatifa_login_attempts'
+const MAX_ATTEMPTS = 3
 
 export default function LoginPage() {
     const [showPassword, setShowPassword] = useState(false)
-    const [state, formAction, isPending] = useActionState(loginAction, null)
+    const [state, formAction, isPending] = useActionState<LoginActionState | null, FormData>(loginAction, null)
+
+    const [lockedUntil, setLockedUntil] = useState<number>(0)
+    const [remainingSeconds, setRemainingSeconds] = useState<number>(0)
+    const [failedAttempts, setFailedAttempts] = useState<number>(0)
+
+    // Pulihkan status blokir dari localStorage saat halaman dimuat
+    useEffect(() => {
+        try {
+            const savedLock = Number(localStorage.getItem(LOCKOUT_STORAGE_KEY) || 0)
+            const savedAttempts = Number(localStorage.getItem(ATTEMPTS_STORAGE_KEY) || 0)
+            if (savedLock > Date.now()) {
+                setLockedUntil(savedLock)
+                setFailedAttempts(MAX_ATTEMPTS)
+            } else {
+                localStorage.removeItem(LOCKOUT_STORAGE_KEY)
+                setFailedAttempts(savedAttempts)
+            }
+        } catch {
+        }
+    }, [])
+
+    useEffect(() => {
+        if (!state) return
+        if (state.lockedUntil && state.lockedUntil > Date.now()) {
+            setLockedUntil(state.lockedUntil)
+            setFailedAttempts(MAX_ATTEMPTS)
+            try {
+                localStorage.setItem(LOCKOUT_STORAGE_KEY, String(state.lockedUntil))
+                localStorage.setItem(ATTEMPTS_STORAGE_KEY, String(MAX_ATTEMPTS))
+            } catch {
+                // Abaikan error storage
+            }
+        } else if (typeof state.attempts === 'number') {
+            setFailedAttempts(state.attempts)
+            try {
+                localStorage.setItem(ATTEMPTS_STORAGE_KEY, String(state.attempts))
+            } catch {
+                // Abaikan error storage
+            }
+        }
+    }, [state])
+
+    // Timer hitung mundur real-time 5 menit
+    useEffect(() => {
+        if (!lockedUntil || lockedUntil <= Date.now()) {
+            setRemainingSeconds(0)
+            return
+        }
+
+        const updateCountdown = () => {
+            const diff = lockedUntil - Date.now()
+            if (diff <= 0) {
+                setLockedUntil(0)
+                setRemainingSeconds(0)
+                setFailedAttempts(0)
+                try {
+                    localStorage.removeItem(LOCKOUT_STORAGE_KEY)
+                    localStorage.removeItem(ATTEMPTS_STORAGE_KEY)
+                } catch {
+                    // Abaikan error storage
+                }
+            } else {
+                setRemainingSeconds(Math.ceil(diff / 1000))
+            }
+        }
+
+        updateCountdown()
+        const timer = setInterval(updateCountdown, 1000)
+        return () => clearInterval(timer)
+    }, [lockedUntil])
+
+    const isLocked = remainingSeconds > 0
+    const mins = Math.floor(remainingSeconds / 60)
+    const secs = remainingSeconds % 60
+    const formattedCountdown = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`
 
     return (
         <main className="relative min-h-screen w-full overflow-x-hidden bg-slate-50 selection:bg-blue-100">
@@ -127,9 +208,33 @@ export default function LoginPage() {
                             </p>
                         </div>
 
-                        {/* Error Notification */}
+                        {/* Lockout 5-Minute Banner */}
                         <AnimatePresence>
-                            {state?.error && (
+                            {isLocked && (
+                                <motion.div
+                                    initial={{ opacity: 0, y: -6 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    exit={{ opacity: 0, y: -6 }}
+                                    className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 shadow-xs"
+                                >
+                                    <div className="flex items-start gap-3">
+                                        <ShieldAlert className="size-5 shrink-0 text-amber-600 mt-0.5" />
+                                        <div className="flex-1">
+                                            <p className="text-xs font-extrabold uppercase tracking-wider text-amber-800">
+                                                Akses Login Diblokir Sementara
+                                            </p>
+                                            <div className="mt-3 inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-white px-3 py-1.5 font-mono text-sm font-extrabold text-amber-700">
+                                                <Clock className="size-4 text-amber-600 animate-pulse" />
+                                                <span>{formattedCountdown}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        <AnimatePresence>
+                            {!isLocked && state?.error && (
                                 <motion.div
                                     initial={{ opacity: 0, y: -6 }}
                                     animate={{ opacity: 1, y: 0 }}
@@ -137,13 +242,30 @@ export default function LoginPage() {
                                     className="mb-5 flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs text-red-700"
                                 >
                                     <AlertCircle className="size-4 shrink-0 text-red-600 mt-0.5" />
-                                    <span className="font-semibold">{state.error}</span>
+                                    <div>
+                                        <span className="font-semibold block">{state.error}</span>
+                                        {failedAttempts > 0 && failedAttempts < MAX_ATTEMPTS && (
+                                            <span className="mt-1 block text-[11px] font-medium text-red-600">
+                                                Percobaan gagal: {failedAttempts}/{MAX_ATTEMPTS}
+                                            </span>
+                                        )}
+                                    </div>
                                 </motion.div>
                             )}
                         </AnimatePresence>
 
                         {/* Credentials Form */}
                         <form action={formAction} className="flex flex-col gap-4">
+                            {/* Honeypot anti-bot */}
+                            <input
+                                type="text"
+                                name="website"
+                                tabIndex={-1}
+                                autoComplete="off"
+                                aria-hidden="true"
+                                className="hidden"
+                            />
+
                             <div>
                                 <label htmlFor="email" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                     Email Pengurus
@@ -155,8 +277,9 @@ export default function LoginPage() {
                                         id="email"
                                         name="email"
                                         required
+                                        disabled={isLocked || isPending}
                                         placeholder="nama@himatifa.org"
-                                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10 disabled:cursor-not-allowed disabled:opacity-60"
                                     />
                                 </div>
                             </div>
@@ -172,13 +295,15 @@ export default function LoginPage() {
                                         id="password"
                                         name="password"
                                         required
+                                        disabled={isLocked || isPending}
                                         placeholder="••••••••••••"
-                                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-10 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10 disabled:cursor-not-allowed disabled:opacity-60"
                                     />
                                     <button
                                         type="button"
+                                        disabled={isLocked}
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700 cursor-pointer"
+                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700 cursor-pointer disabled:opacity-50"
                                     >
                                         {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                     </button>
@@ -188,11 +313,16 @@ export default function LoginPage() {
                             <div className="pt-2">
                                 <button
                                     type="submit"
-                                    disabled={isPending}
-                                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-semibold text-white shadow-md shadow-blue-600/15 transition-all hover:bg-blue-500 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
+                                    disabled={isPending || isLocked}
+                                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-semibold text-white shadow-md shadow-blue-600/15 transition-all hover:bg-blue-500 active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                                 >
                                     {isPending ? (
                                         <span className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                                    ) : isLocked ? (
+                                        <>
+                                            <Clock className="size-4" />
+                                            <span>Terkunci ({formattedCountdown})</span>
+                                        </>
                                     ) : (
                                         <>
                                             <span>Masuk ke Sistem</span>

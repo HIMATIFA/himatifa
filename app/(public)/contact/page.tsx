@@ -191,7 +191,7 @@ export default function ContactPage() {
                             </a>
 
                             <a
-                                href="https://wa.me/6281234567890"
+                                href="https://wa.me/6289601261250"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-emerald-300 hover:shadow-sm"
@@ -204,7 +204,7 @@ export default function ContactPage() {
                                         WhatsApp Humas
                                     </span>
                                     <h4 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-600 transition-colors">
-                                        +62 812-3456-7890
+                                        +62 896-0126-1250
                                     </h4>
                                     <p className="mt-0.5 text-[11px] text-slate-500 font-medium">
                                         Layanan komunikasi cepat perwakilan humas

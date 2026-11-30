@@ -196,6 +196,79 @@ export default function BendumKasPage() {
         }
     }, [transactions])
 
+    const { monthlyChartData, maxMonthlyValue, categoryBreakdown } = useMemo(() => {
+        const monthMap = new Map<string, { label: string; income: number; expense: number }>()
+        const catTotals: Record<TransactionCategory, { income: number; expense: number }> = {
+            Kas: { income: 0, expense: 0 },
+            Danus: { income: 0, expense: 0 },
+            Proker: { income: 0, expense: 0 },
+            Operasional: { income: 0, expense: 0 },
+        }
+
+        transactions.forEach((tx) => {
+            const amount = Number(tx.amount) || 0
+            const monthKey = (tx.transaction_date || '').slice(0, 7) || 'Lainnya'
+            const monthLabel =
+                monthKey !== 'Lainnya'
+                    ? new Date(`${monthKey}-01T00:00:00`).toLocaleDateString('id-ID', {
+                          month: 'short',
+                          year: '2-digit',
+                      })
+                    : 'Lainnya'
+
+            const currentMonth = monthMap.get(monthKey) || { label: monthLabel, income: 0, expense: 0 }
+            if (tx.type === 'income') {
+                currentMonth.income += amount
+                if (catTotals[tx.category]) catTotals[tx.category].income += amount
+            } else {
+                currentMonth.expense += amount
+                if (catTotals[tx.category]) catTotals[tx.category].expense += amount
+            }
+            monthMap.set(monthKey, currentMonth)
+        })
+
+        const sortedMonths = Array.from(monthMap.entries())
+            .sort((a, b) => a[0].localeCompare(b[0]))
+            .slice(-6)
+            .map(([, val]) => val)
+
+        const maxVal = Math.max(
+            1,
+            ...sortedMonths.flatMap((m) => [m.income, m.expense])
+        )
+
+        const totalVolume = Object.values(catTotals).reduce(
+            (acc, c) => acc + c.income + c.expense,
+            0
+        )
+
+        const catConfig: Array<{ key: TransactionCategory; color: string; bgLight: string }> = [
+            { key: 'Kas', color: 'bg-blue-600', bgLight: 'bg-blue-50 text-blue-700 border-blue-200' },
+            { key: 'Danus', color: 'bg-emerald-500', bgLight: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+            { key: 'Proker', color: 'bg-indigo-500', bgLight: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+            { key: 'Operasional', color: 'bg-amber-500', bgLight: 'bg-amber-50 text-amber-700 border-amber-200' },
+        ]
+
+        const breakdown = catConfig.map((cfg) => {
+            const total = catTotals[cfg.key].income + catTotals[cfg.key].expense
+            return {
+                category: cfg.key,
+                income: catTotals[cfg.key].income,
+                expense: catTotals[cfg.key].expense,
+                total,
+                percent: totalVolume > 0 ? Math.round((total / totalVolume) * 100) : 0,
+                color: cfg.color,
+                bgLight: cfg.bgLight,
+            }
+        })
+
+        return {
+            monthlyChartData: sortedMonths,
+            maxMonthlyValue: maxVal,
+            categoryBreakdown: breakdown,
+        }
+    }, [transactions])
+
     const openCreateModal = () => {
         setEditingTx(null)
         setFormError(null)
@@ -449,6 +522,143 @@ export default function BendumKasPage() {
                     <div className="mt-4 flex items-center gap-1.5 rounded-lg bg-red-50/80 px-2.5 py-1.5 text-[11px] font-semibold text-red-700 border border-red-100">
                         <Receipt className="size-3.5" />
                         <span>Alokasi Proker & Operasional Sekre</span>
+                    </div>
+                </div>
+            </div>
+
+            {/* Grafik Arus Kas & Distribusi Kategori */}
+            <div className="grid gap-4 lg:grid-cols-12">
+                {/* Grafik Batang Bulanan */}
+                <div className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4 mb-4">
+                        <div className="flex items-center gap-2.5">
+                            <div className="grid size-9 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+                                <TrendingUp className="size-4.5" />
+                            </div>
+                            <div>
+                                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                                    Grafik Arus Kas Bulanan
+                                </h2>
+                                <p className="text-[11px] text-slate-400 font-medium">
+                                    Perbandingan pemasukan & pengeluaran 6 bulan terakhir
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 text-[11px] font-semibold">
+                            <span className="inline-flex items-center gap-1.5 text-emerald-700">
+                                <span className="size-2.5 rounded-xs bg-emerald-500" />
+                                Masuk
+                            </span>
+                            <span className="inline-flex items-center gap-1.5 text-rose-700">
+                                <span className="size-2.5 rounded-xs bg-rose-500" />
+                                Keluar
+                            </span>
+                        </div>
+                    </div>
+
+                    {isLoading ? (
+                        <div className="h-52 flex items-center justify-center text-xs text-slate-400">
+                            <Loader2 className="size-5 animate-spin text-blue-600 mr-2" />
+                            Memuat grafik keuangan...
+                        </div>
+                    ) : monthlyChartData.length === 0 ? (
+                        <div className="h-52 flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 text-center p-4">
+                            <PieChart className="size-7 text-slate-300 mb-2" />
+                            <p className="text-xs font-semibold text-slate-500">Belum ada data transaksi untuk grafik</p>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-3 items-end h-56 pt-6 px-2">
+                            {monthlyChartData.map((m) => {
+                                const incomeHeight = Math.max(4, Math.round((m.income / maxMonthlyValue) * 100))
+                                const expenseHeight = Math.max(4, Math.round((m.expense / maxMonthlyValue) * 100))
+
+                                return (
+                                    <div key={m.label} className="group flex flex-col items-center h-full justify-end">
+                                        <div className="relative flex items-end justify-center gap-1.5 w-full h-40 border-b border-slate-100 pb-1">
+                                            {/* Income Bar */}
+                                            <div className="relative flex flex-col items-center h-full justify-end w-4 sm:w-5">
+                                                <div
+                                                    style={{ height: `${m.income > 0 ? incomeHeight : 2}%` }}
+                                                    title={`Masuk (${m.label}): ${formatRupiah(m.income)}`}
+                                                    className={`w-full rounded-t-md transition-all duration-300 ${
+                                                        m.income > 0
+                                                            ? 'bg-emerald-500 group-hover:bg-emerald-400'
+                                                            : 'bg-slate-100'
+                                                    }`}
+                                                />
+                                            </div>
+
+                                            {/* Expense Bar */}
+                                            <div className="relative flex flex-col items-center h-full justify-end w-4 sm:w-5">
+                                                <div
+                                                    style={{ height: `${m.expense > 0 ? expenseHeight : 2}%` }}
+                                                    title={`Keluar (${m.label}): ${formatRupiah(m.expense)}`}
+                                                    className={`w-full rounded-t-md transition-all duration-300 ${
+                                                        m.expense > 0
+                                                            ? 'bg-rose-500 group-hover:bg-rose-400'
+                                                            : 'bg-slate-100'
+                                                    }`}
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <span className="mt-2 text-[11px] font-bold text-slate-700">{m.label}</span>
+                                        <span className="text-[9px] font-mono text-slate-400 truncate max-w-full">
+                                            {m.income - m.expense >= 0 ? '+' : ''}
+                                            {Math.round((m.income - m.expense) / 1000)}k
+                                        </span>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    )}
+                </div>
+
+                {/* Distribusi Kategori Kas */}
+                <div className="lg:col-span-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs flex flex-col justify-between">
+                    <div className="flex items-center gap-2.5 border-b border-slate-100 pb-4 mb-4">
+                        <div className="grid size-9 place-items-center rounded-xl bg-indigo-50 text-indigo-600 border border-indigo-100">
+                            <PieChart className="size-4.5" />
+                        </div>
+                        <div>
+                            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                                Distribusi Per Kategori
+                            </h2>
+                            <p className="text-[11px] text-slate-400 font-medium">
+                                Proporsi volume transaksi kas berdasarkan pos anggaran
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="space-y-3.5">
+                        {categoryBreakdown.map((item) => (
+                            <div key={item.category} className="space-y-1.5">
+                                <div className="flex items-center justify-between text-xs">
+                                    <div className="flex items-center gap-2">
+                                        <span className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${item.bgLight}`}>
+                                            {item.category}
+                                        </span>
+                                        <span className="text-[11px] font-semibold text-slate-500">
+                                            {item.percent}%
+                                        </span>
+                                    </div>
+                                    <span className="font-mono text-xs font-bold text-slate-800">
+                                        {formatRupiah(item.total)}
+                                    </span>
+                                </div>
+                                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                                    <div
+                                        style={{ width: `${item.percent}%` }}
+                                        className={`h-full rounded-full transition-all duration-500 ${item.color}`}
+                                    />
+                                </div>
+                                <div className="flex justify-between text-[10px] text-slate-400 font-mono">
+                                    <span className="text-emerald-600">+{formatRupiah(item.income)}</span>
+                                    <span className="text-rose-600">-{formatRupiah(item.expense)}</span>
+                                </div>
+                            </div>
+                        ))}
                     </div>
                 </div>
             </div>

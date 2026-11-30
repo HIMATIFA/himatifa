@@ -598,7 +598,7 @@ export default function EventsPage() {
                                             <input
                                                 type="tel"
                                                 required
-                                                placeholder="Contoh: 081234567890"
+                                                placeholder="Contoh: 089601261250"
                                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                             />
                                         </div>

@@ -113,8 +113,8 @@ export function Footer() {
                                 <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">
                                     <Phone className="size-4" />
                                 </div>
-                                <a href="tel:+6281234567890" className="transition-colors hover:text-white">
-                                    +62 812 3456 7890
+                                <a href="tel:+6289601261250" className="transition-colors hover:text-white">
+                                    +62 896-0126-1250
                                 </a>
                             </li>
                         </ul>
