@@ -131,7 +131,7 @@ export default function EkrafStoreClient() {
     const [chatMessages, setChatMessages] = useState<Array<{ sender: 'cs' | 'user'; text: string; time: string }>>([
         {
             sender: 'cs',
-            text: 'Halo Mahasiswa Umsurabaya! 👋 Ada yang bisa kami bantu seputar aplikasi premium (ChatGPT, Gemini, Netflix, Canva), merchandise PDH, atau konfirmasi pembayaran?',
+            text: 'Halo Mahasiswa UMSURA! 👋 Ada yang bisa kami bantu seputar aplikasi premium (ChatGPT, Gemini, Netflix, Canva), merchandise PDH, atau konfirmasi pembayaran?',
             time: 'Online'
         }
     ])

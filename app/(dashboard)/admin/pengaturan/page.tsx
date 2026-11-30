@@ -65,7 +65,7 @@ export default function AdminPengaturanPage() {
         maintenanceMode: false,
         allowOprecRegistration: true,
         allowEventRegistration: true,
-        metaKeywords: 'HIMATIFA, Teknik Informatika, UMSurabaya, IT Surabaya, Himpunan Mahasiswa',
+        metaKeywords: 'HIMATIFA, Teknik Informatika, UMSURA, IT Surabaya, Himpunan Mahasiswa',
     })
 
     const handleSave = async (e?: React.FormEvent) => {

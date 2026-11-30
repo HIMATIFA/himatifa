@@ -71,7 +71,7 @@ export default function AdminAgendaPage() {
         status: 'Akan Datang',
         date: new Date().toISOString().split('T')[0],
         time: '08:00 - Selesai',
-        location: 'Kampus UMSurabaya',
+        location: 'Kampus UMSURA',
         division: 'BPH HIMATIFA',
         description: '',
     })
@@ -158,7 +158,7 @@ export default function AdminAgendaPage() {
             status: 'Akan Datang',
             date: new Date().toISOString().split('T')[0],
             time: '08:00 - Selesai',
-            location: 'Kampus UMSurabaya',
+            location: 'Kampus UMSURA',
             division: 'BPH HIMATIFA',
             description: '',
         })
@@ -174,7 +174,7 @@ export default function AdminAgendaPage() {
             status: item.status,
             date: item.date,
             time: item.time || '08:00 - Selesai',
-            location: item.location || 'Kampus UMSurabaya',
+            location: item.location || 'Kampus UMSURA',
             division: item.division || 'BPH HIMATIFA',
             description: item.description || '',
         })
@@ -192,7 +192,7 @@ export default function AdminAgendaPage() {
             status: formData.status,
             date: formData.date,
             time: formData.time.trim() || '08:00 - Selesai',
-            location: formData.location.trim() || 'Kampus UMSurabaya',
+            location: formData.location.trim() || 'Kampus UMSURA',
             division: formData.division.trim() || 'BPH HIMATIFA',
             description: formData.description.trim() || null,
         }
@@ -525,7 +525,7 @@ export default function AdminAgendaPage() {
                                                 <div className="flex items-center gap-2 text-slate-500">
                                                     <MapPin className="size-3.5 text-slate-400 shrink-0" />
                                                     <span className="max-w-[180px] truncate">
-                                                            {item.location || 'Kampus UMSurabaya'}
+                                                            {item.location || 'Kampus UMSURA'}
                                                         </span>
                                                 </div>
                                             </div>
@@ -703,7 +703,7 @@ export default function AdminAgendaPage() {
                                         type="text"
                                         value={formData.location}
                                         onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                                        placeholder="Auditorium Gedung G UMSurabaya"
+                                        placeholder="Auditorium Gedung G UMSURA"
                                         className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     />
                                 </div>

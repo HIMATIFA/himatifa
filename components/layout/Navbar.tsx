@@ -53,7 +53,7 @@ export function Navbar() {
                     >
                         <Image
                             src="/himatifabg.png"
-                            alt="Logo HIMATIFA UMSurabaya"
+                            alt="Logo HIMATIFA UMSURA"
                             width={38}
                             height={38}
                             className="shrink-0 object-contain transition-transform duration-300 group-hover:rotate-3"
