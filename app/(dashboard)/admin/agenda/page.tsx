@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     Plus,
     Edit3,
@@ -204,17 +205,21 @@ export default function AdminAgendaPage() {
 
             if (error) {
                 setFormError(`Gagal memperbarui agenda: ${error.message}`)
+                showCrudToast(`Gagal memperbarui agenda: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Agenda "${payload.title}" berhasil diperbarui!`, 'success')
         } else {
             const { error } = await supabase.from('agenda').insert(payload)
 
             if (error) {
                 setFormError(`Gagal menambahkan agenda: ${error.message}`)
+                showCrudToast(`Gagal menambahkan agenda: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Agenda "${payload.title}" berhasil ditambahkan!`, 'success')
         }
 
         setIsSaving(false)
@@ -229,9 +234,10 @@ export default function AdminAgendaPage() {
         const { error } = await supabase.from('agenda').delete().in('id', ids)
 
         if (error) {
-            alert(`Gagal menghapus agenda: ${error.message}`)
+            showCrudToast(`Gagal menghapus agenda: ${error.message}`, 'error')
         } else {
             setSelectedItems((prev) => prev.filter((id) => !ids.includes(id)))
+            showCrudToast(`${ids.length} agenda berhasil dihapus.`, 'success')
             await fetchAgendas()
         }
         setIsSaving(false)
@@ -245,9 +251,11 @@ export default function AdminAgendaPage() {
             .in('id', selectedItems)
 
         if (error) {
-            alert(`Gagal mengubah status: ${error.message}`)
+            showCrudToast(`Gagal mengubah status: ${error.message}`, 'error')
         } else {
+            const count = selectedItems.length
             setSelectedItems([])
+            showCrudToast(`Status ${count} agenda diubah menjadi "${status}".`, 'success')
             await fetchAgendas()
         }
         setIsSaving(false)

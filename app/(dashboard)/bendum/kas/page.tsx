@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createBrowserClient } from '@supabase/ssr'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     ArrowUpRight,
     ArrowDownRight,
@@ -243,9 +244,11 @@ export default function BendumKasPage() {
 
             if (error) {
                 setFormError(`Gagal memperbarui transaksi: ${error.message}`)
+                showCrudToast(`Gagal memperbarui transaksi: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Transaksi "${formDescription.trim()}" berhasil diperbarui!`, 'success')
         } else {
             const { error } = await supabase.from('kas_transactions').insert({
                 transaction_date: formDate,
@@ -258,9 +261,11 @@ export default function BendumKasPage() {
 
             if (error) {
                 setFormError(`Gagal menyimpan transaksi: ${error.message}`)
+                showCrudToast(`Gagal menyimpan transaksi: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Mutasi kas "${formDescription.trim()}" berhasil dicatat!`, 'success')
         }
 
         setIsSaving(false)
@@ -273,8 +278,9 @@ export default function BendumKasPage() {
 
         const { error } = await supabase.from('kas_transactions').delete().eq('id', tx.id)
         if (error) {
-            alert(`Gagal menghapus transaksi: ${error.message}`)
+            showCrudToast(`Gagal menghapus transaksi: ${error.message}`, 'error')
         } else {
+            showCrudToast(`Mutasi "${tx.description}" berhasil dihapus.`, 'success')
             await fetchTransactions()
         }
     }

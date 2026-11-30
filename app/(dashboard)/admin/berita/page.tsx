@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     Plus,
     Edit3,
@@ -208,21 +209,26 @@ export default function AdminBeritaPage() {
 
             if (error) {
                 setFormError(`Gagal memperbarui artikel: ${error.message}`)
+                showCrudToast(`Gagal memperbarui artikel: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Artikel "${payload.title}" berhasil diperbarui!`, 'success')
         } else {
             const { error } = await supabase.from('berita').insert(payload)
 
             if (error) {
                 if (error.code === '23505') {
                     setFormError('Slug URL sudah dipakai artikel lain. Silakan ubah judulnya.')
+                    showCrudToast('Slug URL sudah dipakai artikel lain.', 'error')
                 } else {
                     setFormError(`Gagal menambahkan artikel: ${error.message}`)
+                    showCrudToast(`Gagal menambahkan artikel: ${error.message}`, 'error')
                 }
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Artikel "${payload.title}" berhasil dipublikasikan!`, 'success')
         }
 
         setIsSaving(false)
@@ -237,9 +243,10 @@ export default function AdminBeritaPage() {
         const { error } = await supabase.from('berita').delete().in('id', ids)
 
         if (error) {
-            alert(`Gagal menghapus: ${error.message}`)
+            showCrudToast(`Gagal menghapus artikel: ${error.message}`, 'error')
         } else {
             setSelectedItems((prev) => prev.filter((id) => !ids.includes(id)))
+            showCrudToast(`${ids.length} artikel berhasil dihapus.`, 'success')
             await fetchArticles()
         }
         setIsSaving(false)
@@ -253,9 +260,11 @@ export default function AdminBeritaPage() {
             .in('id', selectedItems)
 
         if (error) {
-            alert(`Gagal mengubah status: ${error.message}`)
+            showCrudToast(`Gagal mengubah status: ${error.message}`, 'error')
         } else {
+            const count = selectedItems.length
             setSelectedItems([])
+            showCrudToast(`Status ${count} artikel diubah menjadi "${status}".`, 'success')
             await fetchArticles()
         }
         setIsSaving(false)

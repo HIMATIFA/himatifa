@@ -50,6 +50,9 @@ importers:
       shadcn:
         specifier: ^4.11.0
         version: 4.19.0(typescript@5.7.3)
+      sweetalert2:
+        specifier: ^11.26.26
+        version: 11.26.26
       tailwind-merge:
         specifier: ^3.3.1
         version: 3.4.0
@@ -1828,6 +1831,9 @@ packages:
       babel-plugin-macros:
         optional: true
 
+  sweetalert2@11.26.26:
+    resolution: {integrity: sha512-ihhDJ/0wA+jpuakxnD5CTBzhos96NVSnt7iHoIS6IaqHFwkQNQ2Q4BJwXeHARfsCvhVH4o1GMm80LZRWN9ST6g==}
+
   tailwind-merge@3.4.0:
     resolution: {integrity: sha512-uSaO4gnW+b3Y2aWoWfFpX62vn2sR3skfhbjsEnaBI81WD1wBLlHZe5sWf0AqjksNdYTbGBEd0UasQMT3SNV15g==}
 
@@ -3582,6 +3588,8 @@ snapshots:
       react: 19.2.4
     optionalDependencies:
       '@babel/core': 7.29.7
+
+  sweetalert2@11.26.26: {}
 
   tailwind-merge@3.4.0: {}
 

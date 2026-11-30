@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { createBrowserClient } from '@supabase/ssr'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     Search,
     Trash2,
@@ -218,12 +219,14 @@ export default function DashboardAspirasiPage() {
 
         if (error) {
             setModalError(`Gagal menyimpan tanggapan: ${error.message}`)
+            showCrudToast(`Gagal menyimpan tanggapan: ${error.message}`, 'error')
             setIsSaving(false)
             return
         }
 
         setIsSaving(false)
         setActiveModalItem(null)
+        showCrudToast(`Tanggapan & status aspirasi berhasil disimpan!`, 'success')
         await fetchAspirasi()
     }
 
@@ -234,9 +237,10 @@ export default function DashboardAspirasiPage() {
         const { error } = await supabase.from('aspirasi').delete().in('id', ids)
 
         if (error) {
-            alert(`Gagal menghapus aspirasi: ${error.message}`)
+            showCrudToast(`Gagal menghapus aspirasi: ${error.message}`, 'error')
         } else {
             setSelectedItems((prev) => prev.filter((id) => !ids.includes(id)))
+            showCrudToast(`${ids.length} data aspirasi berhasil dihapus.`, 'success')
             await fetchAspirasi()
         }
         setIsSaving(false)

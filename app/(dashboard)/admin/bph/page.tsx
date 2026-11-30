@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { createBrowserClient } from '@supabase/ssr'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     Plus,
     Edit3,
@@ -318,17 +319,21 @@ export default function AdminBPHPage() {
 
             if (error) {
                 setFormError(`Gagal memperbarui pengurus: ${error.message}`)
+                showCrudToast(`Gagal memperbarui pengurus: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Data pengurus "${payload.name}" berhasil diperbarui!`, 'success')
         } else {
             const { error } = await supabase.from('bph_members').insert(payload)
 
             if (error) {
                 setFormError(`Gagal menambahkan pengurus: ${error.message}`)
+                showCrudToast(`Gagal menambahkan pengurus: ${error.message}`, 'error')
                 setIsSaving(false)
                 return
             }
+            showCrudToast(`Pengurus "${payload.name}" berhasil ditambahkan!`, 'success')
         }
 
         setIsSaving(false)
@@ -343,9 +348,10 @@ export default function AdminBPHPage() {
         const { error } = await supabase.from('bph_members').delete().in('id', ids)
 
         if (error) {
-            alert(`Gagal menghapus pengurus: ${error.message}`)
+            showCrudToast(`Gagal menghapus pengurus: ${error.message}`, 'error')
         } else {
             setSelectedItems((prev) => prev.filter((id) => !ids.includes(id)))
+            showCrudToast(`${ids.length} data pengurus berhasil dihapus.`, 'success')
             await fetchMembers()
         }
         setIsSaving(false)
@@ -359,9 +365,11 @@ export default function AdminBPHPage() {
             .in('id', selectedItems)
 
         if (error) {
-            alert(`Gagal mengubah status: ${error.message}`)
+            showCrudToast(`Gagal mengubah status: ${error.message}`, 'error')
         } else {
+            const count = selectedItems.length
             setSelectedItems([])
+            showCrudToast(`Status ${count} pengurus diubah menjadi "${status}".`, 'success')
             await fetchMembers()
         }
         setIsSaving(false)

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     Save,
     Globe,
@@ -48,6 +49,7 @@ export default function AdminPengaturanPage() {
     const handleSave = (e?: React.FormEvent) => {
         if (e) e.preventDefault()
         setIsSaved(true)
+        showCrudToast('Pengaturan website berhasil disimpan!', 'success')
         setTimeout(() => setIsSaved(false), 3000)
     }
 

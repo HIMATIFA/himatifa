@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { createBrowserClient } from '@supabase/ssr'
+import { showCrudToast } from '@/app/utils/swal'
 import {
     Receipt,
     Plus,
@@ -73,7 +74,6 @@ export default function SekumLpjPage() {
     const [searchQuery, setSearchQuery] = useState('')
     const [statusFilter, setStatusFilter] = useState<'Semua' | LpjStatus>('Semua')
 
-    const [toast, setToast] = useState<{ message: string; type: 'success' | 'info' | 'error' } | null>(null)
     const [isSubmitModalOpen, setIsSubmitModalOpen] = useState(false)
     const [selectedLpj, setSelectedLpj] = useState<LpjItem | null>(null)
     const [detailNotes, setDetailNotes] = useState('')
@@ -94,8 +94,7 @@ export default function SekumLpjPage() {
     )
 
     const showToast = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
-        setToast({ message, type })
-        setTimeout(() => setToast(null), 3500)
+        showCrudToast(message, type)
     }
 
     useEffect(() => {
@@ -322,21 +321,6 @@ export default function SekumLpjPage() {
 
     return (
         <div className="space-y-6 font-sans">
-            <AnimatePresence>
-                {toast && (
-                    <motion.div
-                        initial={{ opacity: 0, y: -16, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: -16, scale: 0.98 }}
-                        className="fixed top-6 right-6 z-50 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 shadow-lg"
-                    >
-                        {toast.type === 'success' && <CheckCircle2 className="size-4.5 text-emerald-600" />}
-                        {toast.type === 'error' && <XCircle className="size-4.5 text-red-600" />}
-                        {toast.type === 'info' && <Sparkles className="size-4.5 text-blue-600" />}
-                        <span className="text-xs font-semibold text-slate-700">{toast.message}</span>
-                    </motion.div>
-                )}
-            </AnimatePresence>
 
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center border-b border-slate-200 pb-5">
                 <div>
