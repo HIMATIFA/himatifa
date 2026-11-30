@@ -1,27 +1,49 @@
 'use client'
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { showCrudToast } from '@/app/utils/swal'
+import {
+    DEFAULT_MAINTENANCE_SETTINGS,
+    PUBLIC_PAGES_CONFIG,
+    fetchMaintenanceSettings,
+    saveMaintenanceSettings,
+    type MaintenanceSettings,
+} from '@/app/utils/maintenance'
+import { MaintenanceModal } from '@/components/layout/MaintenanceModal'
 import {
     Save,
     Globe,
     Share2,
     Sliders,
     Upload,
-    ShieldCheck,
     Mail,
     Phone,
     MapPin,
     Image as ImageIcon,
     ChevronRight,
     Check,
-    Sparkles,
-    AlertCircle
+    Wrench,
+    Eye,
+    Power,
+    Clock,
+    ExternalLink
 } from 'lucide-react'
 
 export default function AdminPengaturanPage() {
-    const [activeTab, setActiveTab] = useState<'umum' | 'branding' | 'sosial' | 'sistem'>('umum')
+    const [activeTab, setActiveTab] = useState<'umum' | 'branding' | 'sosial' | 'maintenance' | 'sistem'>('umum')
     const [isSaved, setIsSaved] = useState(false)
+    const [isSavingMaintenance, setIsSavingMaintenance] = useState(false)
+    const [showPreviewModal, setShowPreviewModal] = useState(false)
+
+    const [maintenanceSettings, setMaintenanceSettings] = useState<MaintenanceSettings>(
+        DEFAULT_MAINTENANCE_SETTINGS
+    )
+
+    useEffect(() => {
+        fetchMaintenanceSettings().then((loaded) => {
+            setMaintenanceSettings(loaded)
+        })
+    }, [])
 
     const [generalSettings, setGeneralSettings] = useState({
         siteName: 'HIMATIFA UMSURA',
@@ -46,12 +68,48 @@ export default function AdminPengaturanPage() {
         metaKeywords: 'HIMATIFA, Teknik Informatika, UMSurabaya, IT Surabaya, Himpunan Mahasiswa',
     })
 
-    const handleSave = (e?: React.FormEvent) => {
+    const handleSave = async (e?: React.FormEvent) => {
         if (e) e.preventDefault()
+        setIsSavingMaintenance(true)
+
+        const syncedSettings: MaintenanceSettings = {
+            ...maintenanceSettings,
+            globalMaintenance: systemSettings.maintenanceMode || maintenanceSettings.globalMaintenance,
+        }
+        await saveMaintenanceSettings(syncedSettings)
+
+        setIsSavingMaintenance(false)
         setIsSaved(true)
-        showCrudToast('Pengaturan website berhasil disimpan!', 'success')
+        showCrudToast('Pengaturan website & status halaman berhasil disimpan!', 'success')
         setTimeout(() => setIsSaved(false), 3000)
     }
+
+    const togglePageMaintenance = (path: string) => {
+        setMaintenanceSettings((prev) => ({
+            ...prev,
+            maintenancePages: {
+                ...prev.maintenancePages,
+                [path]: !prev.maintenancePages[path],
+            },
+        }))
+    }
+
+    const setAllPagesMaintenance = (isMaintenance: boolean) => {
+        const nextPages: Record<string, boolean> = {}
+        PUBLIC_PAGES_CONFIG.forEach((p) => {
+            nextPages[p.path] = isMaintenance
+        })
+        setMaintenanceSettings((prev) => ({
+            ...prev,
+            globalMaintenance: isMaintenance,
+            maintenancePages: nextPages,
+        }))
+        setSystemSettings((prev) => ({ ...prev, maintenanceMode: isMaintenance }))
+    }
+
+    const maintenanceActiveCount = PUBLIC_PAGES_CONFIG.filter(
+        (p) => maintenanceSettings.globalMaintenance || maintenanceSettings.maintenancePages[p.path]
+    ).length
 
     return (
         <div className="space-y-6">
@@ -72,10 +130,11 @@ export default function AdminPengaturanPage() {
 
                 <button
                     onClick={() => handleSave()}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/10 transition hover:bg-blue-500 active:scale-[0.98]"
+                    disabled={isSavingMaintenance}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-blue-600/10 transition hover:bg-blue-500 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                 >
                     <Save className="size-4" />
-                    <span>{isSaved ? 'Tersimpan!' : 'Simpan Perubahan'}</span>
+                    <span>{isSavingMaintenance ? 'Menyimpan...' : isSaved ? 'Tersimpan!' : 'Simpan Perubahan'}</span>
                 </button>
             </div>
 
@@ -93,6 +152,7 @@ export default function AdminPengaturanPage() {
                     { id: 'umum', label: 'Profil & Kontak', icon: Globe },
                     { id: 'branding', label: 'Logo & Branding', icon: ImageIcon },
                     { id: 'sosial', label: 'Media Sosial', icon: Share2 },
+                    { id: 'maintenance', label: 'Status & Maintenance', icon: Wrench, badge: maintenanceActiveCount },
                     { id: 'sistem', label: 'Sistem & SEO', icon: Sliders },
                 ].map((tab) => {
                     const isActive = activeTab === tab.id
@@ -100,7 +160,7 @@ export default function AdminPengaturanPage() {
                         <button
                             key={tab.id}
                             onClick={() => setActiveTab(tab.id as any)}
-                            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold transition-all ${
+                            className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
                                 isActive
                                     ? 'bg-slate-900 text-white shadow-xs'
                                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
@@ -108,6 +168,11 @@ export default function AdminPengaturanPage() {
                         >
                             <tab.icon className="size-4" />
                             <span>{tab.label}</span>
+                            {typeof tab.badge === 'number' && tab.badge > 0 && (
+                                <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-extrabold text-white leading-none">
+                                    {tab.badge}
+                                </span>
+                            )}
                         </button>
                     )
                 })}
@@ -299,6 +364,210 @@ export default function AdminPengaturanPage() {
                     </div>
                 )}
 
+                {activeTab === 'maintenance' && (
+                    <div className="space-y-6">
+                        {/* Global Control & Preview Bar */}
+                        <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs space-y-5">
+                            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between border-b border-slate-100 pb-4">
+                                <div>
+                                    <h2 className="text-base font-bold text-slate-900">
+                                        Kontrol Status Halaman Publik & Maintenance
+                                    </h2>
+                                    <p className="text-xs text-slate-500">
+                                        Pilih halaman publik mana saja yang dibuka untuk pengunjung dan mana yang menampilkan modal sedang maintenance.
+                                    </p>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowPreviewModal(true)}
+                                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition cursor-pointer"
+                                    >
+                                        <Eye className="size-3.5 text-blue-600" />
+                                        <span>Pratinjau Modal</span>
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setAllPagesMaintenance(false)}
+                                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-100 transition cursor-pointer"
+                                    >
+                                        Buka Semua
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setAllPagesMaintenance(true)}
+                                        className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 transition cursor-pointer"
+                                    >
+                                        Maintenance Semua
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Master Global Maintenance Switch */}
+                            <div className="flex items-center justify-between rounded-xl border border-amber-200/80 bg-amber-50/50 p-4">
+                                <div className="flex items-start gap-3">
+                                    <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-amber-100 text-amber-700">
+                                        <Power className="size-4.5" />
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-bold text-slate-900">
+                                            Mode Maintenance Global (Seluruh Portal Publik)
+                                        </p>
+                                        <p className="mt-0.5 text-[11px] text-slate-600">
+                                            Jika diaktifkan, seluruh halaman publik akan menampilkan modal maintenance tanpa terkecuali.
+                                        </p>
+                                    </div>
+                                </div>
+
+                                <label className="relative inline-flex cursor-pointer items-center shrink-0">
+                                    <input
+                                        type="checkbox"
+                                        className="sr-only peer"
+                                        checked={maintenanceSettings.globalMaintenance}
+                                        onChange={(e) => {
+                                            const checked = e.target.checked
+                                            setMaintenanceSettings((prev) => ({
+                                                ...prev,
+                                                globalMaintenance: checked,
+                                            }))
+                                            setSystemSettings((prev) => ({
+                                                ...prev,
+                                                maintenanceMode: checked,
+                                            }))
+                                        }}
+                                    />
+                                    <div className="w-11 h-6 bg-slate-200 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-amber-600"></div>
+                                </label>
+                            </div>
+
+                            {/* Per-Page Public Routes List */}
+                            <div>
+                                <div className="mb-3 flex items-center justify-between">
+                                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                                        Pengaturan Per Halaman Publik ({PUBLIC_PAGES_CONFIG.length - maintenanceActiveCount} Dibuka &bull; {maintenanceActiveCount} Maintenance)
+                                    </h3>
+                                </div>
+
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    {PUBLIC_PAGES_CONFIG.map((page) => {
+                                        const isPageMaintenance =
+                                            maintenanceSettings.globalMaintenance ||
+                                            Boolean(maintenanceSettings.maintenancePages[page.path])
+
+                                        return (
+                                            <div
+                                                key={page.path}
+                                                className={`flex items-center justify-between gap-3 rounded-xl border p-3.5 transition ${
+                                                    isPageMaintenance
+                                                        ? 'border-amber-200 bg-amber-50/40'
+                                                        : 'border-slate-200 bg-slate-50/50 hover:border-slate-300'
+                                                }`}
+                                            >
+                                                <div className="min-w-0">
+                                                    <div className="flex items-center gap-2">
+                                                        <p className="text-xs font-bold text-slate-900 truncate">
+                                                            {page.label}
+                                                        </p>
+                                                        <span
+                                                            className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                                                                isPageMaintenance
+                                                                    ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                                                                    : 'bg-emerald-100 text-emerald-700 border border-emerald-200'
+                                                            }`}
+                                                        >
+                                                            {isPageMaintenance ? 'Maintenance' : 'Dibuka'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-500">
+                                                        <code className="font-mono text-[10px] bg-white px-1.5 py-0.5 rounded border border-slate-200">
+                                                            {page.path}
+                                                        </code>
+                                                        <a
+                                                            href={page.path}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="inline-flex items-center gap-0.5 text-blue-600 hover:underline"
+                                                        >
+                                                            <span>Buka</span>
+                                                            <ExternalLink className="size-2.5" />
+                                                        </a>
+                                                    </div>
+                                                </div>
+
+                                                <label className="relative inline-flex cursor-pointer items-center shrink-0">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="sr-only peer"
+                                                        disabled={maintenanceSettings.globalMaintenance}
+                                                        checked={isPageMaintenance}
+                                                        onChange={() => togglePageMaintenance(page.path)}
+                                                    />
+                                                    <div className="w-10 h-5.5 bg-emerald-500 rounded-full peer peer-disabled:opacity-60 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-4.5 after:w-4.5 after:transition-all peer-checked:bg-amber-500"></div>
+                                                </label>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+
+                            {/* Custom Maintenance Message & Estimate */}
+                            <div className="grid gap-4 border-t border-slate-100 pt-5 md:grid-cols-2">
+                                <div className="md:col-span-2">
+                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                        Pesan pada Modal Maintenance
+                                    </label>
+                                    <textarea
+                                        rows={2}
+                                        value={maintenanceSettings.maintenanceMessage}
+                                        onChange={(e) =>
+                                            setMaintenanceSettings((prev) => ({
+                                                ...prev,
+                                                maintenanceMessage: e.target.value,
+                                            }))
+                                        }
+                                        placeholder="Tuliskan pesan pemberitahuan untuk pengunjung..."
+                                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                    />
+                                </div>
+
+                                <div>
+                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                        Estimasi Selesai (Opsional)
+                                    </label>
+                                    <div className="relative">
+                                        <Clock className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+                                        <input
+                                            type="text"
+                                            value={maintenanceSettings.estimatedFinish}
+                                            onChange={(e) =>
+                                                setMaintenanceSettings((prev) => ({
+                                                    ...prev,
+                                                    estimatedFinish: e.target.value,
+                                                }))
+                                            }
+                                            placeholder="Contoh: 30 Nov 2026, 23:00 WIB"
+                                            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="flex items-end">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleSave()}
+                                        disabled={isSavingMaintenance}
+                                        className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-blue-500 transition cursor-pointer"
+                                    >
+                                        <Save className="size-4" />
+                                        <span>Simpan Status Halaman</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
                 {activeTab === 'sistem' && (
                     <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
                         <div className="border-b border-slate-100 pb-4">
@@ -351,6 +620,14 @@ export default function AdminPengaturanPage() {
                     </div>
                 )}
             </form>
+
+            {showPreviewModal && (
+                <MaintenanceModal
+                    previewSettings={maintenanceSettings}
+                    previewPath="/ekrafstore"
+                    onClosePreview={() => setShowPreviewModal(false)}
+                />
+            )}
         </div>
     )
 }
