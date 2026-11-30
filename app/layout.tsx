@@ -17,33 +17,40 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
     metadataBase: new URL('https://himatifa.or.id'),
     title: {
-        default: 'HIMATIFA UMSURA — Website Resmi Himpunan Mahasiswa Informatika',
-        template: '%s | HIMATIFA UMSURA',
+        default: 'Himpunan Mahasiswa Informatika UMSURA — Website Resmi HIMATIFA',
+        template: '%s | Himpunan Mahasiswa Informatika UMSURA',
     },
-    description: 'Selamat Datang Di Website Resmi Himpunan Mahasiswa Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya',
+    description:
+        'HIMATIFA (Himpunan Mahasiswa Teknik Informatika) UMSURA adalah organisasi mahasiswa yang berfokus pada pengembangan potensi akademik, non-akademik, serta riset teknologi di Universitas Muhammadiyah Surabaya.',
+    applicationName: 'Himpunan Mahasiswa Informatika UMSURA',
     icons: {
         icon: [
             {
                 url: '/himatifabg.png',
-                media: '(prefers-color-scheme: light)',
+                sizes: '192x192',
+                type: 'image/png',
             },
             {
                 url: '/himatifabg.png',
-                media: '(prefers-color-scheme: dark)',
-            },
-            {
-                url: '/himatifabg.png',
-                type: 'image/svg+xml',
+                sizes: '48x48',
+                type: 'image/png',
             },
         ],
-        apple: '/himatifabg.png',
+        shortcut: '/himatifabg.png',
+        apple: [
+            {
+                url: '/himatifabg.png',
+                sizes: '180x180',
+                type: 'image/png',
+            },
+        ],
     },
-
     openGraph: {
-        title: 'HIMATIFA UMSURA — Inovasi Tanpa Batas',
-        description: 'Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya.',
+        title: 'Himpunan Mahasiswa Informatika UMSURA — Inovasi Tanpa Batas',
+        description:
+            'Website Resmi Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya.',
         url: 'https://himatifa.or.id',
-        siteName: 'HIMATIFA UMSURA',
+        siteName: 'Himpunan Mahasiswa Informatika UMSURA',
         images: [
             {
                 url: '/himatifabg.png',
@@ -57,8 +64,9 @@ export const metadata: Metadata = {
     },
     twitter: {
         card: 'summary_large_image',
-        title: 'HIMATIFA UMSURA — Inovasi Tanpa Batas',
-        description: 'Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya.',
+        title: 'Himpunan Mahasiswa Informatika UMSURA — Inovasi Tanpa Batas',
+        description:
+            'Website Resmi Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya.',
         images: ['/himatifabg.png'],
     },
 }
@@ -76,8 +84,22 @@ export default function RootLayout({
                                    }: Readonly<{
     children: React.ReactNode
 }>) {
+    const websiteSchema = {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: 'Himpunan Mahasiswa Informatika UMSURA',
+        alternateName: ['HIMATIFA UMSURA', 'HIMATIFA'],
+        url: 'https://himatifa.or.id/',
+    }
+
     return (
         <html lang="id" className={`${jakarta.variable} ${geistMono.variable} bg-[#f4f8fc]`}>
+        <head>
+            <script
+                type="application/ld+json"
+                dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
+            />
+        </head>
         <body className={`${jakarta.className} font-sans antialiased`}>
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
