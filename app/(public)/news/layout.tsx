@@ -3,14 +3,14 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
     title: 'Berita & Artikel',
     description:
-        'Kumpulan berita terbaru, artikel teknologi, liputan kegiatan, dan prestasi mahasiswa Teknik Informatika Universitas Muhammadiyah Surabaya.',
+        'Kumpulan berita terbaru, artikel teknologi, liputan kegiatan, dan prestasi mahasiswa Informatika Universitas Muhammadiyah Surabaya.',
     alternates: {
         canonical: '/news',
     },
     openGraph: {
         title: 'Berita & Artikel | HIMATIFA UMSURA',
         description:
-            'Berita terbaru, liputan kegiatan, dan informasi prestasi mahasiswa Teknik Informatika UMSURA.',
+            'Berita terbaru, liputan kegiatan, dan informasi prestasi mahasiswa Informatika UMSURA.',
         url: 'https://himatifa.or.id/news',
         siteName: 'HIMATIFA UMSURA',
         images: [
@@ -31,7 +31,7 @@ const jsonLd = {
     '@type': 'CollectionPage',
     name: 'Berita & Artikel HIMATIFA UMSURA',
     description:
-        'Kumpulan berita terbaru, artikel teknologi, liputan kegiatan, dan prestasi mahasiswa Teknik Informatika UMSURA.',
+        'Kumpulan berita terbaru, artikel teknologi, liputan kegiatan, dan prestasi mahasiswa Informatika UMSURA.',
     url: 'https://himatifa.or.id/news',
     isPartOf: {
         '@type': 'WebSite',

@@ -6,7 +6,7 @@ export const metadata: Metadata = {
         absolute: 'HIMATIFA UMSURA — Website Resmi Himpunan Mahasiswa Informatika',
     },
     description:
-        'Website resmi Himpunan Mahasiswa Teknik Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya. Informasi profil, departemen, agenda kegiatan, berita, dan layanan mahasiswa.',
+        'Website resmi Himpunan Mahasiswa Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya. Informasi profil, departemen, agenda kegiatan, berita, dan layanan mahasiswa.',
     alternates: {
         canonical: '/',
     },
@@ -35,7 +35,7 @@ const jsonLd = {
         {
             '@type': 'Organization',
             name: 'HIMATIFA UMSURA',
-            alternateName: 'Himpunan Mahasiswa Teknik Informatika Universitas Muhammadiyah Surabaya',
+            alternateName: 'Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya',
             url: 'https://himatifa.or.id',
             logo: 'https://himatifa.or.id/himatifabg.png',
             address: {

@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
     title: 'Struktur & Departemen',
     description:
-        'Daftar lengkap departemen dan jajaran pengurus Himpunan Mahasiswa Teknik Informatika (HIMATIFA) UMSURA: PSDM, RnD, Medkominfo, Hublu, dan Ekraf.',
+        'Daftar lengkap departemen dan jajaran pengurus Himpunan Mahasiswa Informatika (HIMATIFA) UMSURA: PSDM, RnD, Medkominfo, Hublu, dan Ekraf.',
     alternates: {
         canonical: '/departement',
     },
@@ -31,7 +31,7 @@ const jsonLd = {
     '@type': 'CollectionPage',
     name: 'Struktur & Departemen HIMATIFA UMSURA',
     description:
-        'Daftar lengkap departemen dan jajaran pengurus Himpunan Mahasiswa Teknik Informatika (HIMATIFA) UMSURA.',
+        'Daftar lengkap departemen dan jajaran pengurus Himpunan Mahasiswa Informatika (HIMATIFA) UMSURA.',
     url: 'https://himatifa.or.id/departement',
     isPartOf: {
         '@type': 'WebSite',

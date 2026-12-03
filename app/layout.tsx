@@ -21,7 +21,7 @@ export const metadata: Metadata = {
         template: '%s | Himpunan Mahasiswa Informatika UMSURA',
     },
     description:
-        'HIMATIFA (Himpunan Mahasiswa Teknik Informatika) UMSURA adalah organisasi mahasiswa yang berfokus pada pengembangan potensi akademik, non-akademik, serta riset teknologi di Universitas Muhammadiyah Surabaya.',
+        'HIMATIFA (Himpunan Mahasiswa Informatika) UMSURA adalah organisasi mahasiswa yang berfokus pada pengembangan potensi akademik, non-akademik, serta riset teknologi di Universitas Muhammadiyah Surabaya.',
     applicationName: 'Himpunan Mahasiswa Informatika UMSURA',
     icons: {
         icon: [

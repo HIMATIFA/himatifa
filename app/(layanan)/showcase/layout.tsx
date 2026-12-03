@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     openGraph: {
         title: 'Showcase Karya Mahasiswa | HIMATIFA UMSURA',
         description:
-            'Eksplorasi portofolio aplikasi, solusi IoT, dan karya inovatif mahasiswa Teknik Informatika UMSURA.',
+            'Eksplorasi portofolio aplikasi, solusi IoT, dan karya inovatif mahasiswa Informatika UMSURA.',
         url: 'https://himatifa.or.id/showcase',
         siteName: 'HIMATIFA UMSURA',
         images: [

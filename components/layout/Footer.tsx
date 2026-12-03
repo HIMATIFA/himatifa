@@ -27,7 +27,7 @@ export function Footer() {
                         </Link>
 
                         <p className="mt-4 text-xs sm:text-sm leading-relaxed text-slate-400 font-normal max-w-sm">
-                            Himpunan Mahasiswa Teknik Informatika Universitas Muhammadiyah Surabaya. Bertumbuh, berkolaborasi, dan menghadirkan dampak positif berkelanjutan.
+                            Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya. Bertumbuh, berkolaborasi, dan menghadirkan dampak positif berkelanjutan.
                         </p>
 
                         <div className="mt-6 flex items-center gap-2.5">

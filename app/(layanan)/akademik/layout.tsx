@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
     title: 'Layanan Akademik',
     description:
-        'Pusat informasi akademik mahasiswa Teknik Informatika UMSURA: panduan KRS, Kerja Praktik (KP), Tugas Akhir / Skripsi, dan administrasi surat.',
+        'Pusat informasi akademik mahasiswa Informatika UMSURA: panduan KRS, Kerja Praktik (KP), Tugas Akhir / Skripsi, dan administrasi surat.',
     alternates: {
         canonical: '/akademik',
     },
@@ -31,7 +31,7 @@ const jsonLd = {
     '@type': 'WebPage',
     name: 'Layanan Akademik HIMATIFA UMSURA',
     description:
-        'Pusat informasi akademik mahasiswa Teknik Informatika UMSURA: panduan KRS, Kerja Praktik (KP), Tugas Akhir / Skripsi, dan administrasi surat.',
+        'Pusat informasi akademik mahasiswa Informatika UMSURA: panduan KRS, Kerja Praktik (KP), Tugas Akhir / Skripsi, dan administrasi surat.',
     url: 'https://himatifa.or.id/akademik',
     isPartOf: {
         '@type': 'WebSite',

@@ -47,8 +47,8 @@ export default function AdminPengaturanPage() {
 
     const [generalSettings, setGeneralSettings] = useState({
         siteName: 'HIMATIFA UMSURA',
-        tagline: 'Himpunan Mahasiswa Teknik Informatika',
-        description: 'Website resmi Himpunan Mahasiswa S1 Teknik Informatika Universitas Muhammadiyah Surabaya.',
+        tagline: 'Himpunan Mahasiswa Informatika',
+        description: 'Website resmi Himpunan Mahasiswa S1 Informatika Universitas Muhammadiyah Surabaya.',
         email: 'himatifa@um-surabaya.ac.id',
         phone: '+62 896-0126-1250',
         address: 'Jl. Sutorejo No.59, Dukuh Sutorejo, Kec. Mulyorejo, Surabaya, Jawa Timur 60113',
@@ -65,7 +65,7 @@ export default function AdminPengaturanPage() {
         maintenanceMode: false,
         allowOprecRegistration: true,
         allowEventRegistration: true,
-        metaKeywords: 'HIMATIFA, Teknik Informatika, UMSURA, IT Surabaya, Himpunan Mahasiswa',
+        metaKeywords: 'HIMATIFA, Informatika, UMSURA, IT Surabaya, Himpunan Mahasiswa',
     })
 
     const handleSave = async (e?: React.FormEvent) => {

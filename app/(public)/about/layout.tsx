@@ -3,14 +3,14 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
     title: 'Profil & Sejarah',
     description:
-        'Mengenal lebih dekat profil, visi, misi, filosofi logo, dan sejarah Himpunan Mahasiswa Teknik Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya.',
+        'Mengenal lebih dekat profil, visi, misi, filosofi logo, dan sejarah Himpunan Mahasiswa Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya.',
     alternates: {
         canonical: '/about',
     },
     openGraph: {
         title: 'Profil & Sejarah | HIMATIFA UMSURA',
         description:
-            'Profil, visi, misi, dan sejarah Himpunan Mahasiswa Teknik Informatika Universitas Muhammadiyah Surabaya.',
+            'Profil, visi, misi, dan sejarah Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya.',
         url: 'https://himatifa.or.id/about',
         siteName: 'HIMATIFA UMSURA',
         images: [
@@ -31,7 +31,7 @@ const jsonLd = {
     '@type': 'AboutPage',
     name: 'Profil & Sejarah HIMATIFA UMSURA',
     description:
-        'Profil, visi, misi, filosofi logo, dan sejarah Himpunan Mahasiswa Teknik Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya.',
+        'Profil, visi, misi, filosofi logo, dan sejarah Himpunan Mahasiswa Informatika (HIMATIFA) Universitas Muhammadiyah Surabaya.',
     url: 'https://himatifa.or.id/about',
     isPartOf: {
         '@type': 'WebSite',

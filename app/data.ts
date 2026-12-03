@@ -814,7 +814,7 @@ export const faqData = [
     {
         id: 1,
         question: "Apa itu HIMATIFA UMSURA?",
-        answer: "HIMATIFA (Himpunan Mahasiswa Teknik Informatika) UMSURA adalah organisasi mahasiswa yang berfokus pada pengembangan potensi akademik, non-akademik, serta penampung aspirasi seluruh mahasiswa Teknik Informatika Universitas Muhammadiyah Surabaya.",
+        answer: "HIMATIFA (Himpunan Mahasiswa Informatika) UMSURA adalah organisasi mahasiswa yang berfokus pada pengembangan potensi akademik, non-akademik, serta penampung aspirasi seluruh mahasiswa Informatika Universitas Muhammadiyah Surabaya.",
         hasLink: false
     },
     {
@@ -826,7 +826,7 @@ export const faqData = [
     {
         id: 3,
         question: "Apakah mahasiswa non-pengurus bisa mengikuti kegiatan HIMATIFA?",
-        answer: "Tentu saja! Sebagian besar kegiatan seperti workshop, seminar teknologi, kompetisi, dan program pengabdian masyarakat terbuka untuk seluruh mahasiswa Teknik Informatika maupun umum.",
+        answer: "Tentu saja! Sebagian besar kegiatan seperti workshop, seminar teknologi, kompetisi, dan program pengabdian masyarakat terbuka untuk seluruh mahasiswa Informatika maupun umum.",
         hasLink: false
     },
     {

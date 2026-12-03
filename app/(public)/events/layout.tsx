@@ -10,7 +10,7 @@ export const metadata: Metadata = {
     openGraph: {
         title: 'Agenda Kegiatan | HIMATIFA UMSURA',
         description:
-            'Kalender kegiatan, seminar, dan program kerja resmi Himpunan Mahasiswa Teknik Informatika UMSURA.',
+            'Kalender kegiatan, seminar, dan program kerja resmi Himpunan Mahasiswa Informatika UMSURA.',
         url: 'https://himatifa.or.id/events',
         siteName: 'HIMATIFA UMSURA',
         images: [

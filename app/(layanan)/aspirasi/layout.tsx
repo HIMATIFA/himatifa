@@ -3,14 +3,14 @@ import type { Metadata } from 'next'
 export const metadata: Metadata = {
     title: 'Suara Mahasiswa & Aspirasi',
     description:
-        'Kanal resmi aspirasi, kritik konstruktif, dan masukan mahasiswa Teknik Informatika UMSURA untuk layanan akademik dan fasilitas kampus.',
+        'Kanal resmi aspirasi, kritik konstruktif, dan masukan mahasiswa Informatika UMSURA untuk layanan akademik dan fasilitas kampus.',
     alternates: {
         canonical: '/aspirasi',
     },
     openGraph: {
         title: 'Suara Mahasiswa & Aspirasi | HIMATIFA UMSURA',
         description:
-            'Sampaikan aspirasi, saran, dan masukan mahasiswa Teknik Informatika UMSURA secara terbuka maupun anonim.',
+            'Sampaikan aspirasi, saran, dan masukan mahasiswa Informatika UMSURA secara terbuka maupun anonim.',
         url: 'https://himatifa.or.id/aspirasi',
         siteName: 'HIMATIFA UMSURA',
         images: [
@@ -31,7 +31,7 @@ const jsonLd = {
     '@type': 'WebPage',
     name: 'Suara Mahasiswa & Aspirasi HIMATIFA UMSURA',
     description:
-        'Kanal resmi aspirasi, kritik konstruktif, dan masukan mahasiswa Teknik Informatika UMSURA.',
+        'Kanal resmi aspirasi, kritik konstruktif, dan masukan mahasiswa Informatika UMSURA.',
     url: 'https://himatifa.or.id/aspirasi',
     isPartOf: {
         '@type': 'WebSite',
