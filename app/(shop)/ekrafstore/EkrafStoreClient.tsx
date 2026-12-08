@@ -303,25 +303,29 @@ export default function EkrafStoreClient() {
         setTimeout(() => setSelectedItem(null), 2500)
     }
 
-    const handleSendCsMessage = (userText: string) => {
-        if (!userText.trim()) return
+    const handleSendCsMessage = async (userText: string) => {
+        if (!userText.trim() || isCsTyping) return
 
         const now = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
-        setChatMessages((prev) => [...prev, { sender: 'user', text: userText, time: now }])
+        const newUserMsg = { sender: 'user' as const, text: userText.trim(), time: now }
+
+        const updatedMessages = [...chatMessages, newUserMsg]
+
+        setChatMessages(updatedMessages)
         setInputMessage('')
         setIsCsTyping(true)
 
-        const matchedFaq = csFaqPresets.find(
-            (f) =>
-                userText.toLowerCase().includes(f.q.toLowerCase().split(' ')[0]) ||
-                f.q.toLowerCase().includes(userText.toLowerCase())
-        )
+        try {
+            const res = await fetch('/api/cs-chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ messages: updatedMessages })
+            })
 
-        setTimeout(() => {
-            setIsCsTyping(false)
-            const replyText = matchedFaq
-                ? matchedFaq.a
-                : 'Terima kasih pertanyaannya kak! Pesan ini telah diteruskan ke Admin Penjualan Ekraf HIMATIFA. Anda juga bisa langsung chat kami di WhatsApp (0877-6272-8979) untuk respons lebih cepat.'
+            const data = await res.json()
+            const replyText =
+                data.reply ||
+                'Maaf kak, pesan gagal diproses. Silakan hubungi WhatsApp kami di 0877-6272-8979.'
 
             setChatMessages((prev) => [
                 ...prev,
@@ -331,7 +335,18 @@ export default function EkrafStoreClient() {
                     time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
                 }
             ])
-        }, 650)
+        } catch {
+            setChatMessages((prev) => [
+                ...prev,
+                {
+                    sender: 'cs',
+                    text: 'Koneksi terputus kak. Anda bisa langsung chat Admin via WhatsApp (0877-6272-8979) untuk respon cepat.',
+                    time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+                }
+            ])
+        } finally {
+            setIsCsTyping(false)
+        }
     }
 
     const categories = ['Semua', 'AI & Produktivitas', 'Streaming & Hiburan', 'Desain & Editing', 'Merchandise']
