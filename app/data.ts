@@ -773,10 +773,10 @@ export const departments: Record<DepartmentKey, DepartmentDetail> = {
 }
 
 export const people = [
-    { role: 'Ketua Himpunan', name: 'Vichras Mazcheranou Hafizh', image: '/bpi/vice.png' },
-    { role: 'Wakil Ketua', name: 'Andy Bagus Oesmady', image: '/bpi/andi.png' },
-    { role: 'Sekretaris', name: 'Aura Rizky Inayah Fadhilah', image: '/bpi/aura.png' },
-    { role: 'Bendahara', name: 'Maulidya Dliyaun Najah', image: '/bpi/mau.png' },
+    { role: 'Ketua Himpunan', name: 'Vichras Mazcheranou Hafizh', image: '/bpi/vice.webp' },
+    { role: 'Wakil Ketua', name: 'Andy Bagus Oesmady', image: '/bpi/andi.webp' },
+    { role: 'Sekretaris', name: 'Aura Rizky Inayah Fadhilah', image: '/bpi/aura.webp' },
+    { role: 'Bendahara', name: 'Maulidya Dliyaun Najah', image: '/bpi/mau.webp' },
 ]
 
 export const misi = [
@@ -971,7 +971,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/vice.png',
+        image: '/bpi/vice.webp',
         img: true
     },
     {
@@ -982,7 +982,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/andi.png',
+        image: '/bpi/andi.webp',
         img: true
     },
     {
@@ -993,7 +993,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/aura.png',
+        image: '/bpi/aura.webp',
         img: true
     },
     {
@@ -1004,7 +1004,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/mau.png',
+        image: '/bpi/mau.webp',
         img: true
     },
     {
