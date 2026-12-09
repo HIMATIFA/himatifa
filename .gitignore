@@ -13,3 +13,21 @@ __v0_jsx-dev-runtime.ts
 node_modules
 .next/
 .DS_Store
+# Environment variables (semua varian; .env.example tetap di-commit)
+.env
+.env.*
+!.env.example
+
+# Build & tooling
+*.tsbuildinfo
+/coverage
+# Dibuat ulang otomatis oleh next dev/build/typegen (isinya beda antara dev & build)
+next-env.d.ts
+/out/
+
+# Editor / OS
+.idea/
+.vscode/*
+!.vscode/extensions.json
+Thumbs.db
+*.log
