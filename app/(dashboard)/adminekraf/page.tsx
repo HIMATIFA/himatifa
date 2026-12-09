@@ -3,7 +3,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
+import { normalizeRole, hasRole } from '@/lib/security/roles'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     Package,
@@ -28,7 +30,8 @@ import {
     Loader2,
     ShieldAlert,
     Calculator,
-    Wallet
+    Wallet,
+    Eye
 } from 'lucide-react'
 
 export type EkrafCategory =
@@ -67,6 +70,16 @@ export interface EkrafOrder {
     order_date: string
     status: OrderStatus
     created_at: string
+    payment_proof_path?: string | null
+    payment_proof_uploaded_at?: string | null
+}
+
+const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'
+
+/** Kode pesanan acak kriptografis (32^6 ≈ 1 miliar kombinasi), format sama dengan pesanan online. */
+function randomOrderCode() {
+    const bytes = crypto.getRandomValues(new Uint8Array(6))
+    return `ORD-${Array.from(bytes, (b) => CROCKFORD[b % 32]).join('')}`
 }
 
 const EKRAF_CATEGORIES: ('Semua' | EkrafCategory)[] = [
@@ -133,10 +146,7 @@ export default function AdminEkrafPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -164,9 +174,9 @@ export default function AdminEkrafPage() {
                 .eq('id', user.id)
                 .single()
 
-            const role = profile?.role || user.user_metadata?.role
+            const role = normalizeRole(profile?.role)
 
-            if (role !== 'adminekraf' && role !== 'admin') {
+            if (!role || !hasRole(role, ['adminekraf'])) {
                 setIsAuthorized(false)
                 setIsCheckingAuth(false)
                 return
@@ -457,7 +467,7 @@ export default function AdminEkrafPage() {
         }
 
         setIsSaving(true)
-        const orderCode = `ORD-${Math.floor(1000 + Math.random() * 9000)}`
+        const orderCode = randomOrderCode()
         const totalPrice = selectedProd.price * qtyNum
 
         const { error } = await supabase.from('ekraf_orders').insert({
@@ -490,6 +500,24 @@ export default function AdminEkrafPage() {
         await fetchEkrafData()
     }
 
+    // Bukti transfer ada di bucket privat; dibuka lewat signed URL 60 detik.
+    const handleViewProof = async (order: EkrafOrder) => {
+        if (!order.payment_proof_path) return
+        const popup = window.open('about:blank', '_blank')
+        const { data, error } = await supabase.storage.from('ekraf-bukti').createSignedUrl(order.payment_proof_path, 60)
+        if (error || !data?.signedUrl) {
+            popup?.close()
+            showToast(`Gagal membuka bukti transfer: ${error?.message ?? 'tautan tidak tersedia'}`, 'error')
+            return
+        }
+        if (popup) {
+            popup.opener = null
+            popup.location.href = data.signedUrl
+        } else {
+            window.location.assign(data.signedUrl)
+        }
+    }
+
     const handleUpdateOrderStatus = async (order: EkrafOrder, newStatus: OrderStatus) => {
         const { error } = await supabase
             .from('ekraf_orders')
@@ -506,27 +534,21 @@ export default function AdminEkrafPage() {
     }
 
     const handleExportSalesCsv = () => {
-        const rows = [
-            'Kode Order,Tanggal,Pemesan,Kontak,Pembayaran,Paket/Produk,Qty,Harga Satuan,Total Bayar,Status',
-            ...orders.map(
-                (o) =>
-                    `"${o.order_code}","${o.order_date}","${o.customer_name.replace(/"/g, '""')}","${
-                        o.customer_contact || '-'
-                    }","${o.payment_method}","${o.product_name.replace(/"/g, '""')}",${o.qty},${
-                        o.unit_price
-                    },${o.total_price},"${o.status}"`
-            )
-        ].join('\n')
-
-        const blob = new Blob([rows], { type: 'text/csv;charset=utf-8;' })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `Laporan_Penjualan_Ekraf_HIMATIFA_${new Date().toISOString().split('T')[0]}.csv`
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        URL.revokeObjectURL(url)
+        downloadCsv(`Laporan_Penjualan_Ekraf_HIMATIFA_${todayStamp()}.csv`, [
+            ['Kode Order', 'Tanggal', 'Pemesan', 'Kontak', 'Pembayaran', 'Paket/Produk', 'Qty', 'Harga Satuan', 'Total Bayar', 'Status'],
+            ...orders.map((o) => [
+                o.order_code,
+                o.order_date,
+                o.customer_name,
+                o.customer_contact || '-',
+                o.payment_method,
+                o.product_name,
+                o.qty,
+                o.unit_price,
+                o.total_price,
+                o.status,
+            ]),
+        ])
         showToast('Laporan penjualan Ekraf berhasil diunduh!', 'info')
     }
 
@@ -1001,6 +1023,16 @@ export default function AdminEkrafPage() {
                                         <span className="inline-block mt-0.5 rounded bg-slate-100 px-1.5 py-0.2 text-[10px] font-bold text-slate-600">
                                                 via {order.payment_method}
                                             </span>
+                                        {order.payment_proof_path && (
+                                            <button
+                                                type="button"
+                                                onClick={() => handleViewProof(order)}
+                                                className="mt-1 flex items-center gap-1 text-[10px] font-bold text-blue-600 hover:underline"
+                                                title={order.payment_proof_uploaded_at ? `Diunggah ${new Date(order.payment_proof_uploaded_at).toLocaleString('id-ID')}` : undefined}
+                                            >
+                                                <Eye className="size-3" /> Lihat bukti transfer
+                                            </button>
+                                        )}
                                     </td>
                                     <td className="py-3.5 px-3 whitespace-nowrap">
                                         {order.status === 'Selesai' && (

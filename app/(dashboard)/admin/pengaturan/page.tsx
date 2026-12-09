@@ -1,7 +1,10 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { showCrudToast } from '@/app/utils/swal'
+import { friendlyDbError } from '@/lib/security/db-errors'
+import { getBrowserClient } from '@/lib/supabase/browser'
 import {
     DEFAULT_MAINTENANCE_SETTINGS,
     PUBLIC_PAGES_CONFIG,
@@ -26,7 +29,8 @@ import {
     Eye,
     Power,
     Clock,
-    ExternalLink
+    ExternalLink,
+    ShieldCheck
 } from 'lucide-react'
 
 export default function AdminPengaturanPage() {
@@ -67,6 +71,36 @@ export default function AdminPengaturanPage() {
         allowEventRegistration: true,
         metaKeywords: 'HIMATIFA, Informatika, UMSURA, IT Surabaya, Himpunan Mahasiswa',
     })
+
+    // Kebijakan keamanan: kewajiban MFA (TOTP) bagi seluruh pengurus.
+    const [requireMfa, setRequireMfa] = useState(false)
+    const [isSavingSecurity, setIsSavingSecurity] = useState(false)
+
+    useEffect(() => {
+        getBrowserClient()
+            .from('site_settings')
+            .select('value')
+            .eq('key', 'security_config')
+            .maybeSingle()
+            .then(({ data }) => {
+                setRequireMfa(Boolean((data?.value as { requireMfaForStaff?: boolean } | null)?.requireMfaForStaff))
+            })
+    }, [])
+
+    const handleToggleMfaRequirement = async (next: boolean) => {
+        if (next && !confirm('Wajibkan MFA untuk seluruh pengurus? Pengurus tanpa MFA akan diminta mengaktifkannya saat login berikutnya.')) return
+        setIsSavingSecurity(true)
+        const { error } = await getBrowserClient()
+            .from('site_settings')
+            .upsert({ key: 'security_config', value: { requireMfaForStaff: next } }, { onConflict: 'key' })
+        setIsSavingSecurity(false)
+        if (error) {
+            showCrudToast(friendlyDbError(error, 'Gagal menyimpan kebijakan keamanan.'), 'error')
+            return
+        }
+        setRequireMfa(next)
+        showCrudToast(next ? 'MFA kini wajib untuk seluruh pengurus.' : 'Kewajiban MFA dinonaktifkan.', 'success')
+    }
 
     const handleSave = async (e?: React.FormEvent) => {
         if (e) e.preventDefault()
@@ -159,7 +193,7 @@ export default function AdminPengaturanPage() {
                     return (
                         <button
                             key={tab.id}
-                            onClick={() => setActiveTab(tab.id as any)}
+                            onClick={() => setActiveTab(tab.id as typeof activeTab)}
                             className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
                                 isActive
                                     ? 'bg-slate-900 text-white shadow-xs'
@@ -615,6 +649,35 @@ export default function AdminPengaturanPage() {
                                 value={systemSettings.metaKeywords}
                                 onChange={(e) => setSystemSettings({ ...systemSettings, metaKeywords: e.target.value })}
                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                            />
+                        </div>
+
+                        <div className="border-b border-slate-100 pt-2 pb-4">
+                            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                                <ShieldCheck className="size-4 text-emerald-600" /> Keamanan Akun Pengurus
+                            </h2>
+                            <p className="text-xs text-slate-500">Kebijakan autentikasi untuk seluruh akun dashboard SIM HIMATIFA.</p>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <p className="text-xs font-bold text-slate-900">Wajibkan Verifikasi Dua Langkah (MFA)</p>
+                                <p className="text-[11px] text-slate-500">
+                                    Setiap pengurus wajib memakai kode aplikasi autentikator saat login. Diperiksa oleh database (AAL2),
+                                    bukan hanya tampilan. Hanya bisa diaktifkan dari sesi yang sudah terverifikasi MFA —{' '}
+                                    <Link href="/login/mfa/setup" className="font-semibold text-blue-600 hover:underline">
+                                        atur MFA akun Anda
+                                    </Link>
+                                    .
+                                </p>
+                            </div>
+                            <input
+                                type="checkbox"
+                                checked={requireMfa}
+                                disabled={isSavingSecurity}
+                                onChange={(e) => handleToggleMfaRequirement(e.target.checked)}
+                                className="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:opacity-50"
+                                aria-label="Wajibkan MFA untuk seluruh pengurus"
                             />
                         </div>
                     </div>

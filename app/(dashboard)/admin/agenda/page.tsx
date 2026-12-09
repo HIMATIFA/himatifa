@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     Plus,
@@ -78,10 +79,7 @@ export default function AdminAgendaPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -263,26 +261,8 @@ export default function AdminAgendaPage() {
 
     const handleExportCSV = () => {
         const headers = ['Nama Agenda', 'Tipe', 'Status', 'Tanggal', 'Waktu', 'Lokasi', 'Pelaksana / Divisi', 'Keterangan']
-        const rows = filteredAgendas.map((a) => [
-            `"${a.title.replace(/"/g, '""')}"`,
-            a.type,
-            a.status,
-            a.date,
-            `"${a.time.replace(/"/g, '""')}"`,
-            `"${a.location.replace(/"/g, '""')}"`,
-            `"${a.division.replace(/"/g, '""')}"`,
-            `"${(a.description || '-').replace(/"/g, '""')}"`,
-        ])
-        const csvContent =
-            'data:text/csv;charset=utf-8,' +
-            [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `agenda-himatifa-${new Date().toISOString().split('T')[0]}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        const rows = filteredAgendas.map((a) => [a.title, a.type, a.status, a.date, a.time, a.location, a.division, a.description || '-'])
+        downloadCsv(`agenda-himatifa-${todayStamp()}.csv`, [headers, ...rows])
     }
 
     return (

@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     Plus,
@@ -117,10 +118,7 @@ export default function AdminBPHPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -377,25 +375,8 @@ export default function AdminBPHPage() {
 
     const handleExportCSV = () => {
         const headers = ['Nama Lengkap', 'NIM', 'Angkatan', 'Jabatan', 'Departemen', 'Periode', 'Status']
-        const rows = filteredMembers.map((m) => [
-            `"${m.name.replace(/"/g, '""')}"`,
-            m.nim,
-            m.angkatan,
-            `"${m.role}"`,
-            `"${m.division.replace(/"/g, '""')}"`,
-            m.period,
-            m.status,
-        ])
-        const csvContent =
-            'data:text/csv;charset=utf-8,' +
-            [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `pengurus-himatifa-${new Date().toISOString().split('T')[0]}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        const rows = filteredMembers.map((m) => [m.name, m.nim, m.angkatan, m.role, m.division, m.period, m.status])
+        downloadCsv(`pengurus-himatifa-${todayStamp()}.csv`, [headers, ...rows])
     }
 
     const modalPreviewImage =

@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { normalizeRole, hasRole } from '@/lib/security/roles'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     ClipboardList,
@@ -79,10 +80,7 @@ export default function SekumNotulensiPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -110,9 +108,9 @@ export default function SekumNotulensiPage() {
                 .eq('id', user.id)
                 .single()
 
-            const role = profile?.role || user.user_metadata?.role
+            const role = normalizeRole(profile?.role)
 
-            if (role !== 'sekum' && role !== 'admin') {
+            if (!role || !hasRole(role, ['sekum'])) {
                 setIsAuthorized(false)
                 setIsCheckingAuth(false)
                 return

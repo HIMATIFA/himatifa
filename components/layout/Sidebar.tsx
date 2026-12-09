@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useTransition } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
 import {
     LayoutDashboard,
     Newspaper,
@@ -21,7 +21,9 @@ import {
     FileCheck2,
     X,
     ShieldCheck,
-    MessageSquareText
+    MessageSquareText,
+    Inbox,
+    History
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -112,14 +114,12 @@ export default function Sidebar({
         berita: 0,
         agenda: 0,
         aspirasiUnread: 0,
+        pesanBaru: 0,
     })
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -131,19 +131,24 @@ export default function Sidebar({
         if (normalizedRole !== 'admin') return
 
         const fetchCounts = async () => {
-            const [beritaRes, agendaRes, aspirasiRes] = await Promise.all([
+            const [beritaRes, agendaRes, aspirasiRes, pesanRes] = await Promise.all([
                 supabase.from('berita').select('id', { count: 'exact', head: true }),
                 supabase.from('agenda').select('id', { count: 'exact', head: true }),
                 supabase
                     .from('aspirasi')
                     .select('id', { count: 'exact', head: true })
                     .eq('status', 'Menunggu'),
+                supabase
+                    .from('contact_messages')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('status', 'Baru'),
             ])
 
             setRealtimeCounts({
                 berita: beritaRes.count ?? 0,
                 agenda: agendaRes.count ?? 0,
                 aspirasiUnread: aspirasiRes.count ?? 0,
+                pesanBaru: pesanRes.count ?? 0,
             })
         }
 
@@ -164,6 +169,11 @@ export default function Sidebar({
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'aspirasi' },
+                () => fetchCounts()
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'contact_messages' },
                 () => fetchCounts()
             )
             .subscribe()
@@ -198,7 +208,7 @@ export default function Sidebar({
             roles: ['admin', 'sekum'],
             items: [
                 { id: 'lpj', label: 'LPJ & Anggaran', path: '/sekum/lpj', icon: Receipt },
-                { id: 'surat', label: 'Persuratan & SK', path: '/sekum/surat', icon: FileText, count: 3 },
+                { id: 'surat', label: 'Persuratan & SK', path: '/sekum/surat', icon: FileText },
                 { id: 'presensi', label: 'Presensi Pengurus', path: '/sekum/presensi', icon: FileCheck2 },
                 { id: 'notulensi', label: 'Notulensi Rapat', path: '/sekum/notulensi', icon: ClipboardList },
             ],
@@ -208,13 +218,14 @@ export default function Sidebar({
             roles: ['admin', 'bendum'],
             items: [
                 { id: 'kas', label: 'Kas Organisasi', path: '/bendum/kas', icon: Wallet },
+                { id: 'lpj-bendum', label: 'Verifikasi LPJ', path: '/sekum/lpj', icon: Receipt, roles: ['bendum'] },
             ],
         },
         {
             title: 'Ekonomi Kreatif',
             roles: ['admin', 'adminekraf', 'ekraf'],
             items: [
-                { id: 'adminekraf', label: 'Manajemen Ekraf', path: '/adminekraf', icon: Store, count: 4 },
+                { id: 'adminekraf', label: 'Manajemen Ekraf', path: '/adminekraf', icon: Store },
             ],
         },
         {
@@ -245,6 +256,14 @@ export default function Sidebar({
                     count: realtimeCounts.aspirasiUnread > 0 ? realtimeCounts.aspirasiUnread : undefined,
                     isUnreadAlert: realtimeCounts.aspirasiUnread > 0,
                 },
+                {
+                    id: 'pesan',
+                    label: 'Pesan Kontak',
+                    path: '/admin/pesan',
+                    icon: Inbox,
+                    count: realtimeCounts.pesanBaru > 0 ? realtimeCounts.pesanBaru : undefined,
+                    isUnreadAlert: realtimeCounts.pesanBaru > 0,
+                },
             ],
         },
         {
@@ -253,6 +272,7 @@ export default function Sidebar({
             items: [
                 { id: 'media', label: 'Media Library', path: '/admin/media', icon: ImageIcon },
                 { id: 'pengaturan', label: 'Pengaturan Web', path: '/admin/pengaturan', icon: Settings },
+                { id: 'audit', label: 'Audit Log', path: '/admin/audit', icon: History },
             ],
         },
     ]

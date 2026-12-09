@@ -1,7 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
 import {
     Download,
     TrendingUp,
@@ -80,10 +81,7 @@ export default function AdminAnalyticsPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -327,29 +325,18 @@ export default function AdminAnalyticsPage() {
     }, [viewsData, topBerita, recentEvents, daysCount])
 
     const handleExportReport = () => {
-        const lines: string[] = [
-            `LAPORAN TRAFIK & PERFORMA PORTAL HIMATIFA (${daysCount} HARI TERAKHIR)`,
-            '',
-            'RINGKASAN METRIK,NILAI,PERTUMBUHAN',
-            ...analytics.kpiCards.map((c) => `"${c.label}","${c.value}","${c.change}"`),
-            '',
-            'SUMBER TRAFIK,KUNJUNGAN,PERSENTASE',
-            ...analytics.trafficSources.map((s) => `"${s.name}","${s.visits}","${s.percentage}%"`),
-            '',
-            'KONTEN & HALAMAN TERPOPULER,KATEGORI,TOTAL VIEWS',
-            ...analytics.topContents.map(
-                (item) => `"${item.title.replace(/"/g, '""')}","${item.category}","${item.views}"`
-            ),
-        ]
-
-        const csvContent = 'data:text/csv;charset=utf-8,' + lines.join('\n')
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `laporan-analitik-himatifa-${timeRange}-${new Date().toISOString().split('T')[0]}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        downloadCsv(`laporan-analitik-himatifa-${timeRange}-${todayStamp()}.csv`, [
+            [`LAPORAN TRAFIK & PERFORMA PORTAL HIMATIFA (${daysCount} HARI TERAKHIR)`],
+            [],
+            ['RINGKASAN METRIK', 'NILAI', 'PERTUMBUHAN'],
+            ...analytics.kpiCards.map((c) => [c.label, c.value, c.change]),
+            [],
+            ['SUMBER TRAFIK', 'KUNJUNGAN', 'PERSENTASE'],
+            ...analytics.trafficSources.map((s) => [s.name, s.visits, `${s.percentage}%`]),
+            [],
+            ['KONTEN & HALAMAN TERPOPULER', 'KATEGORI', 'TOTAL VIEWS'],
+            ...analytics.topContents.map((item) => [item.title, item.category, item.views]),
+        ])
     }
 
     return (

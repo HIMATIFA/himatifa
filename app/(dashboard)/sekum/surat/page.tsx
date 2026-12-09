@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { normalizeRole, hasRole } from '@/lib/security/roles'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     Archive,
@@ -79,10 +80,7 @@ export default function SekumSuratPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -110,9 +108,9 @@ export default function SekumSuratPage() {
                 .eq('id', user.id)
                 .single()
 
-            const role = profile?.role || user.user_metadata?.role
+            const role = normalizeRole(profile?.role)
 
-            if (role !== 'sekum' && role !== 'admin') {
+            if (!role || !hasRole(role, ['sekum'])) {
                 setIsAuthorized(false)
                 setIsCheckingAuth(false)
                 return
@@ -205,7 +203,6 @@ export default function SekumSuratPage() {
         setIsUploading(true)
 
         let filePath: string | null = null
-        let fileUrl: string | null = null
         let sizeStr = '0.0 MB'
 
         if (uploadFile) {
@@ -226,12 +223,13 @@ export default function SekumSuratPage() {
                 return
             }
 
-            const { data: publicUrlData } = supabase.storage.from('sekum-arsip').getPublicUrl(filePath)
-            fileUrl = publicUrlData.publicUrl
         }
 
-        const randomNum = Math.floor(100 + Math.random() * 900)
-        const docCode = `DOC-${randomNum}`
+        const randomPart = Array.from(crypto.getRandomValues(new Uint8Array(4)), (b) => b.toString(36).padStart(2, '0'))
+            .join('')
+            .slice(0, 6)
+            .toUpperCase()
+        const docCode = `DOC-${randomPart}`
 
         const { error: insertError } = await supabase.from('surat_archives').insert({
             doc_code: docCode,
@@ -241,7 +239,7 @@ export default function SekumSuratPage() {
             uploaded_date: new Date().toISOString().split('T')[0],
             file_size: sizeStr,
             file_path: filePath,
-            file_url: fileUrl,
+            file_url: null, // bucket privat: akses hanya via signed URL
             status: 'Menunggu',
             created_by: currentUserId
         })
@@ -298,13 +296,35 @@ export default function SekumSuratPage() {
         await fetchArchives()
     }
 
-    const handleDownloadDoc = (doc: ArchiveDocument) => {
-        if (doc.file_url) {
-            window.open(doc.file_url, '_blank', 'noopener,noreferrer')
-            showToast(`Membuka berkas ${doc.title}...`, 'info')
-        } else {
+    // Bucket sekum-arsip privat: berkas dibuka lewat signed URL berumur pendek (60 detik).
+    const resolveArchivePath = (doc: ArchiveDocument): string | null => {
+        if (doc.file_path) return doc.file_path
+        const marker = '/sekum-arsip/'
+        const index = doc.file_url?.indexOf(marker) ?? -1
+        return index >= 0 && doc.file_url ? decodeURIComponent(doc.file_url.slice(index + marker.length).split('?')[0]) : null
+    }
+
+    const handleDownloadDoc = async (doc: ArchiveDocument) => {
+        const path = resolveArchivePath(doc)
+        if (!path) {
             showToast('Berkas PDF tidak dilampirkan pada entri arsip ini.', 'error')
+            return
         }
+        // Buka tab lebih dulu (sinkron dengan klik) agar tidak diblokir popup blocker.
+        const popup = window.open('about:blank', '_blank')
+        const { data, error } = await supabase.storage.from('sekum-arsip').createSignedUrl(path, 60)
+        if (error || !data?.signedUrl) {
+            popup?.close()
+            showToast(`Gagal membuka berkas: ${error?.message ?? 'tautan tidak tersedia'}`, 'error')
+            return
+        }
+        if (popup) {
+            popup.opener = null
+            popup.location.href = data.signedUrl
+        } else {
+            window.location.assign(data.signedUrl)
+        }
+        showToast(`Membuka berkas ${doc.title}...`, 'info')
     }
 
     const filteredArchives = useMemo(() => {
@@ -557,7 +577,7 @@ export default function SekumSuratPage() {
                                             </button>
                                             <button
                                                 type="button"
-                                                title={doc.file_url ? 'Unduh / Buka PDF' : 'Tidak ada file PDF'}
+                                                title={doc.file_path || doc.file_url ? 'Unduh / Buka PDF' : 'Tidak ada file PDF'}
                                                 onClick={() => handleDownloadDoc(doc)}
                                                 className="rounded-lg p-1.5 text-slate-400 transition hover:bg-blue-50 hover:text-blue-600 cursor-pointer"
                                             >
@@ -668,7 +688,7 @@ export default function SekumSuratPage() {
                                         }}
                                         className="flex-1 rounded-xl bg-blue-600 py-2.5 text-xs font-semibold text-white hover:bg-blue-500 transition cursor-pointer"
                                     >
-                                        {selectedDoc.file_url ? 'Buka / Unduh PDF' : 'Berkas Tanpa PDF'}
+                                        {selectedDoc.file_path || selectedDoc.file_url ? 'Buka / Unduh PDF' : 'Berkas Tanpa PDF'}
                                     </button>
                                 </div>
                             </div>
