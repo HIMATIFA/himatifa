@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import EkrafStoreClient from './EkrafStoreClient'
+import { JsonLd } from '@/components/seo/JsonLd'
 
 export const metadata: Metadata = {
     title: 'Ekraf Store — Lisensi Digital & Merchandise Resmi',
@@ -44,10 +45,7 @@ const jsonLd = {
 export default function EkrafStorePage() {
     return (
         <>
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-            />
+            <JsonLd data={jsonLd} />
             <EkrafStoreClient />
         </>
     )

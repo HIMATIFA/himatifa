@@ -3,7 +3,8 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getPublicClient } from '@/lib/supabase/public'
+import { submitAspirasiAction, trackAspirasiAction, type TrackedAspirasi } from '@/app/actions/aspirasi'
 import {
     ArrowLeft,
     Send,
@@ -62,16 +63,13 @@ const sentimentOptions = [
     },
 ]
 
-interface AspirasiRow {
+interface PublicAspirasi {
     id: string
-    ticket_number: string
-    sentiment: string
     category: string
-    is_anonymous: boolean
-    sender_name: string | null
-    message: string
-    status: 'Menunggu' | 'Diproses' | 'Selesai' | 'Ditolak'
+    sentiment: string
+    status: string
     admin_title: string | null
+    message: string
     admin_response: string | null
     resolved_at: string | null
     created_at: string
@@ -92,30 +90,34 @@ export default function AspirasiPage() {
     const [ticketNumber, setTicketNumber] = useState('')
     const [isCopied, setIsCopied] = useState(false)
 
-    const [allAspirasi, setAllAspirasi] = useState<AspirasiRow[]>([])
+    const [publicStats, setPublicStats] = useState<{ total: number; handled: number }>({ total: 0, handled: 0 })
+    const [resolvedAspirations, setResolvedAspirations] = useState<PublicAspirasi[]>([])
+    const [website, setWebsite] = useState('')
     const [isLoadingData, setIsLoadingData] = useState(true)
 
     const [trackQuery, setTrackQuery] = useState('')
-    const [trackedResult, setTrackedResult] = useState<AspirasiRow | null | 'not_found'>(null)
+    const [trackedResult, setTrackedResult] = useState<TrackedAspirasi | null | 'not_found'>(null)
+    const [trackError, setTrackError] = useState<string | null>(null)
+    const [isTracking, setIsTracking] = useState(false)
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getPublicClient(),
         []
     )
 
     const fetchAspirasi = async () => {
         setIsLoadingData(true)
-        const { data, error } = await supabase
-            .from('aspirasi')
-            .select('*')
-            .order('created_at', { ascending: false })
-
-        if (!error && data) {
-            setAllAspirasi(data as AspirasiRow[])
+        const [statsRes, feedRes] = await Promise.all([
+            supabase.rpc('get_aspirasi_public_stats'),
+            supabase.rpc('get_aspirasi_public_feed', { p_limit: 6 })
+        ])
+        const statsRow = (statsRes.data as { total: number; handled: number }[] | null)?.[0]
+        if (!statsRes.error && statsRow) {
+            setPublicStats({ total: Number(statsRow.total), handled: Number(statsRow.handled) })
+        }
+        if (!feedRes.error && feedRes.data) {
+            setResolvedAspirations(feedRes.data as PublicAspirasi[])
         }
         setIsLoadingData(false)
     }
@@ -125,19 +127,10 @@ export default function AspirasiPage() {
     }, [])
 
     const stats = useMemo(() => {
-        const total = allAspirasi.length
-        const handled = allAspirasi.filter(
-            (a) => a.status === 'Selesai' || a.status === 'Diproses'
-        ).length
+        const { total, handled } = publicStats
         const rate = total > 0 ? ((handled / total) * 100).toFixed(1) : '100'
         return { total, rate }
-    }, [allAspirasi])
-
-    const resolvedAspirations = useMemo(() => {
-        return allAspirasi
-            .filter((a) => a.status === 'Selesai' && a.admin_response)
-            .slice(0, 6)
-    }, [allAspirasi])
+    }, [publicStats])
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -146,29 +139,23 @@ export default function AspirasiPage() {
         setSubmitError(null)
         setIsSubmitting(true)
 
-        const randomCode = Math.floor(1000 + Math.random() * 9000)
-        const generatedTicket = `ASP-2026-${randomCode}`
-
-        const payload = {
-            ticket_number: generatedTicket,
+        const result = await submitAspirasiAction({
             sentiment: selectedSentiment,
             category,
-            is_anonymous: isAnonymous,
-            sender_name: isAnonymous ? 'Anonim Mahasiswa' : name.trim() || 'Mahasiswa',
-            sender_nim: isAnonymous ? null : nim.trim() || null,
-            message: message.trim(),
-            status: 'Menunggu',
-        }
+            isAnonymous,
+            name: isAnonymous ? undefined : name,
+            nim: isAnonymous ? undefined : nim,
+            message,
+            website
+        })
 
-        const { error } = await supabase.from('aspirasi').insert(payload)
-
-        if (error) {
-            setSubmitError(`Gagal mengirim aspirasi: ${error.message}`)
+        if (!result.ok) {
+            setSubmitError(result.error)
             setIsSubmitting(false)
             return
         }
 
-        setTicketNumber(generatedTicket)
+        setTicketNumber(result.ticketNumber)
         setIsSubmitting(false)
         setIsSuccess(true)
         await fetchAspirasi()
@@ -180,12 +167,20 @@ export default function AspirasiPage() {
         setTimeout(() => setIsCopied(false), 2000)
     }
 
-    const handleCheckTicket = (e: React.FormEvent) => {
+    const handleCheckTicket = async (e: React.FormEvent) => {
         e.preventDefault()
         const code = trackQuery.trim().toUpperCase()
-        if (!code) return
-        const found = allAspirasi.find((a) => a.ticket_number.toUpperCase() === code)
-        setTrackedResult(found || 'not_found')
+        if (!code || isTracking) return
+        setIsTracking(true)
+        setTrackError(null)
+        const result = await trackAspirasiAction(code)
+        setIsTracking(false)
+        if (!result.ok) {
+            setTrackedResult(null)
+            setTrackError(result.error)
+            return
+        }
+        setTrackedResult(result.result || 'not_found')
     }
 
     const resetForm = () => {
@@ -233,11 +228,17 @@ export default function AspirasiPage() {
                             type="submit"
                             className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 cursor-pointer"
                         >
-                            <Search className="size-3.5" />
+                            {isTracking ? <Loader2 className="size-3.5 animate-spin" /> : <Search className="size-3.5" />}
                             <span>Lacak</span>
                         </button>
                     </form>
                 </motion.div>
+
+                {trackError && (
+                    <p role="alert" className="mt-4 rounded-2xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-600">
+                        {trackError}
+                    </p>
+                )}
 
                 {trackedResult && (
                     <div className="mt-4 rounded-2xl border border-blue-200 bg-white p-4 shadow-xs text-xs">
@@ -400,6 +401,16 @@ export default function AspirasiPage() {
                                 </motion.div>
                             ) : (
                                 <form onSubmit={handleSubmit} className="space-y-6">
+                                    <input
+                                        type="text"
+                                        name="website"
+                                        value={website}
+                                        onChange={(e) => setWebsite(e.target.value)}
+                                        tabIndex={-1}
+                                        autoComplete="off"
+                                        aria-hidden="true"
+                                        className="hidden"
+                                    />
                                     {submitError && (
                                         <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
                                             {submitError}

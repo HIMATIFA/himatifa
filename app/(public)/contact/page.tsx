@@ -10,6 +10,7 @@ import {
     type Variants
 } from 'framer-motion'
 import { inquiryCategories } from '@/app/data'
+import { submitContactAction } from '@/app/actions/contact'
 import {
     ArrowLeft,
     Mail,
@@ -69,18 +70,27 @@ function BackToTop() {
 export default function ContactPage() {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isSubmitted, setIsSubmitted] = useState(false)
+    const [submitError, setSubmitError] = useState<string | null>(null)
     const [selectedCategory, setSelectedCategory] = useState(inquiryCategories[0])
 
     const { scrollYProgress } = useScroll()
     const progressScale = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.4 })
 
-    const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
+        const form = e.currentTarget
+        const formData = new FormData(form)
+        formData.set('category', selectedCategory)
         setIsSubmitting(true)
-        setTimeout(() => {
-            setIsSubmitting(false)
-            setIsSubmitted(true)
-        }, 1200)
+        setSubmitError(null)
+        const result = await submitContactAction(formData)
+        setIsSubmitting(false)
+        if (!result.ok) {
+            setSubmitError(result.error)
+            return
+        }
+        form.reset()
+        setIsSubmitted(true)
     }
 
     return (
@@ -270,6 +280,7 @@ export default function ContactPage() {
                             </div>
                         ) : (
                             <form onSubmit={handleSubmit} className="mt-5 flex flex-col gap-4">
+                                <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div>
                                         <label className="mb-1.5 block text-xs font-semibold text-slate-700">
@@ -277,7 +288,11 @@ export default function ContactPage() {
                                         </label>
                                         <input
                                             type="text"
+                                            name="name"
                                             required
+                                            minLength={2}
+                                            maxLength={120}
+                                            autoComplete="name"
                                             placeholder="Masukkan nama lengkap Anda..."
                                             className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                         />
@@ -288,6 +303,9 @@ export default function ContactPage() {
                                         </label>
                                         <input
                                             type="text"
+                                            name="institution"
+                                            maxLength={160}
+                                            autoComplete="organization"
                                             placeholder="Nama instansi atau universitas..."
                                             className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                         />
@@ -300,7 +318,10 @@ export default function ContactPage() {
                                     </label>
                                     <input
                                         type="email"
+                                        name="email"
                                         required
+                                        maxLength={254}
+                                        autoComplete="email"
                                         placeholder="nama@domain.com"
                                         className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                     />
@@ -336,12 +357,21 @@ export default function ContactPage() {
                                         Isi Pesan & Penjelasan Kolaborasi <span className="text-red-500">*</span>
                                     </label>
                                     <textarea
+                                        name="message"
                                         required
+                                        minLength={10}
+                                        maxLength={4000}
                                         rows={5}
                                         placeholder="Jelaskan maksud dan tujuan kerja sama, detail acara, atau pertanyaan Anda..."
                                         className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                     />
                                 </div>
+
+                                {submitError && (
+                                    <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                                        {submitError}
+                                    </p>
+                                )}
 
                                 <button
                                     disabled={isSubmitting}

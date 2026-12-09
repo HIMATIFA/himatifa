@@ -1,9 +1,9 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { createBrowserClient } from '@supabase/ssr'
+import { createOrderAction } from '@/app/actions/ekraf'
 import {
     ArrowLeft,
     Check,
@@ -44,9 +44,7 @@ interface BankOption {
 
 const bankList: BankOption[] = [
     { id: 'seabank', name: 'SeaBank (087762728979)', badgeColor: 'bg-orange-500' },
-    { id: 'dana', name: 'DANA (087762728979)', badgeColor: 'bg-sky-500' },
-    { id: 'bsi', name: 'Bank BSI', badgeColor: 'bg-teal-600' },
-    { id: 'bca', name: 'Bank BCA', badgeColor: 'bg-blue-700' }
+    { id: 'dana', name: 'DANA (087762728979)', badgeColor: 'bg-sky-500' }
 ]
 
 export default function CheckoutPage() {
@@ -65,14 +63,6 @@ export default function CheckoutPage() {
     const [formError, setFormError] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
 
-    const supabase = useMemo(
-        () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
-        []
-    )
 
     useEffect(() => {
         const savedCart = localStorage.getItem('himatifa_cart')
@@ -107,12 +97,9 @@ export default function CheckoutPage() {
     const adminFee = paymentMethod === 'qris' ? 1000 : 0
     const grandTotal = baseTotal + adminFee
 
-    const mapDbPaymentMethod = (): 'SeaBank' | 'DANA' | 'Tunai / QRIS' => {
-        if (paymentMethod === 'transfer') {
-            if (selectedBank === 'dana') return 'DANA'
-            return 'SeaBank'
-        }
-        return 'Tunai / QRIS'
+    const paymentOption = (): 'qris' | 'seabank' | 'dana' | 'cod' => {
+        if (paymentMethod === 'transfer') return selectedBank === 'dana' ? 'dana' : 'seabank'
+        return paymentMethod
     }
 
     const handleCreateOrder = async () => {
@@ -135,59 +122,53 @@ export default function CheckoutPage() {
             return
         }
 
+        const orderable = cartItems.filter((item) => item.productId)
+        if (orderable.length !== cartItems.length) {
+            setFormError(
+                'Sebagian item di keranjang berasal dari katalog lama dan tidak dapat dipesan online. Hapus item tersebut atau hubungi admin via WhatsApp.'
+            )
+            return
+        }
+
         setErrors({})
         setFormError('')
         setIsSubmitting(true)
 
-        const randomOrderNum = `ORD-${Math.floor(100000 + Math.random() * 900000)}`
-        const dbPaymentMethod = mapDbPaymentMethod()
-        const todayIso = new Date().toISOString().split('T')[0]
-
-        const orderRows = cartItems.map((item, idx) => {
-            const subOrderCode = idx === 0 ? randomOrderNum : `${randomOrderNum}-${idx + 1}`
-            const itemAdminFee = idx === 0 ? adminFee : 0
-            return {
-                order_code: subOrderCode,
-                customer_name: customerName.trim(),
-                customer_contact: customerPhone.trim(),
-                customer_email: customerEmail.trim(),
-                payment_method: dbPaymentMethod,
-                product_id: item.productId || null,
-                product_name: item.name || 'Layanan HIMATIFA',
-                qty: item.qty || 1,
-                unit_price: item.price,
-                admin_fee: itemAdminFee,
-                total_price: item.price * (item.qty || 1) + itemAdminFee,
-                order_date: todayIso,
-                status: 'Diproses'
-            }
+        // Harga, total, kode pesanan & token dibuat di server/database — tidak dipercaya dari browser.
+        const result = await createOrderAction({
+            customerName,
+            customerPhone,
+            customerEmail,
+            paymentOption: paymentOption(),
+            items: orderable.map((item) => ({ productId: String(item.productId), qty: item.qty || 1 })),
         })
 
-        const { error } = await supabase.from('ekraf_orders').insert(orderRows)
-
-        if (error) {
-            setFormError(`Gagal mengirim pesanan ke server: ${error.message}`)
+        if (!result.ok) {
+            setFormError(result.error)
             setIsSubmitting(false)
             return
         }
 
         const orderPayload = {
-            orderId: randomOrderNum,
+            orderId: result.orderCode,
             customerName: customerName.trim(),
-            customerPhone: customerPhone.trim(),
-            customerEmail: customerEmail.trim(),
             paymentMethod,
             selectedBank,
             items: cartItems,
-            baseTotal,
-            adminFee,
-            grandTotal,
+            baseTotal: result.subtotal,
+            adminFee: result.adminFee,
+            grandTotal: result.total,
             createdAt: new Date().toISOString()
         }
 
-        localStorage.setItem(`himatifa_order_${randomOrderNum}`, JSON.stringify(orderPayload))
+        try {
+            localStorage.setItem(`himatifa_order_${result.orderCode}`, JSON.stringify(orderPayload))
+        } catch {
+            // Penyimpanan lokal hanya cadangan tampilan.
+        }
         localStorage.removeItem('himatifa_cart')
-        router.push(`/ekrafstore/orders/${randomOrderNum}`)
+        // Token di fragment (#) tidak pernah dikirim ke server/log maupun header Referer.
+        router.push(`/ekrafstore/orders/${result.orderCode}#t=${result.token}`)
     }
 
     return (
