@@ -4,6 +4,8 @@ import { useEffect } from 'react'
 import Link from 'next/link'
 import { AlertOctagon, RefreshCcw, Home, Terminal } from 'lucide-react'
 
+const SHOW_TECHNICAL_DETAILS = process.env.NODE_ENV !== 'production'
+
 export default function GlobalError({
   error,
   reset,
@@ -12,7 +14,7 @@ export default function GlobalError({
   reset: () => void
 }) {
   useEffect(() => {
-    console.error('Runtime Error caught by app/error.tsx:', error)
+    console.error('Runtime Error caught by app/error.tsx:', SHOW_TECHNICAL_DETAILS ? error : error.digest ?? 'tanpa digest')
   }, [error])
 
   return (
@@ -31,25 +33,35 @@ export default function GlobalError({
           </p>
         </div>
 
-        {/* Developer Context (Hanya tampil jika ada pesan error) */}
-        <div className="bg-slate-50 px-6 py-4">
-          <div className="mb-2 flex items-center gap-2">
-            <Terminal className="size-4 text-slate-400" />
-            <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
-              Diagnostic Log
-            </span>
-          </div>
-          <div className="rounded-lg border border-red-100 bg-red-50/50 p-3 text-left">
-            <p className="font-mono text-xs text-red-600 break-words font-medium">
-              {error.message || "Unknown Application Error"}
-            </p>
-            {error.digest && (
-              <p className="mt-1.5 font-mono text-[10px] text-red-400">
-                Digest ID: {error.digest}
+        {/* Detail teknis hanya di development; di produksi cukup kode referensi
+            (digest) agar pesan internal tidak bocor ke pengunjung. */}
+        {(SHOW_TECHNICAL_DETAILS || error.digest) && (
+          <div className="bg-slate-50 px-6 py-4">
+            <div className="mb-2 flex items-center gap-2">
+              <Terminal className="size-4 text-slate-400" />
+              <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">
+                {SHOW_TECHNICAL_DETAILS ? 'Diagnostic Log' : 'Kode Referensi'}
+              </span>
+            </div>
+            <div className="rounded-lg border border-red-100 bg-red-50/50 p-3 text-left">
+              {SHOW_TECHNICAL_DETAILS && (
+                <p className="font-mono text-xs text-red-600 break-words font-medium">
+                  {error.message || 'Unknown Application Error'}
+                </p>
+              )}
+              {error.digest && (
+                <p className={`font-mono text-[10px] text-red-400 ${SHOW_TECHNICAL_DETAILS ? 'mt-1.5' : ''}`}>
+                  Digest ID: {error.digest}
+                </p>
+              )}
+            </div>
+            {!SHOW_TECHNICAL_DETAILS && (
+              <p className="mt-2 text-[11px] font-medium text-slate-500">
+                Sertakan kode ini saat melaporkan masalah ke pengurus.
               </p>
             )}
           </div>
-        </div>
+        )}
 
         {/* Action Buttons */}
         <div className="flex flex-col gap-3 p-6">

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import HomeClient from './HomeClient'
+import { JsonLd } from '@/components/seo/JsonLd'
 
 export const metadata: Metadata = {
     title: {
@@ -58,10 +59,7 @@ const jsonLd = {
 export default function HomePage() {
     return (
         <>
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-            />
+            <JsonLd data={jsonLd} />
             <HomeClient />
         </>
     )

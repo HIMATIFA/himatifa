@@ -1,4 +1,6 @@
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { isSupabaseConfigured } from '@/lib/supabase/config'
+import { getPublicClient } from '@/lib/supabase/public'
 
 export interface PublicPageConfig {
     path: string
@@ -70,20 +72,11 @@ export function writeLocalMaintenanceSettings(settings: MaintenanceSettings) {
     }
 }
 
-function getSupabaseBrowser() {
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-        return null
-    }
-    return createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-    )
-}
-
 export async function fetchMaintenanceSettings(): Promise<MaintenanceSettings> {
     const local = readLocalMaintenanceSettings()
-    const supabase = getSupabaseBrowser()
-    if (!supabase) return local
+    if (!isSupabaseConfigured()) return local
+    // Selalu dibaca sebagai anon: konfigurasi maintenance bersifat publik untuk semua pengunjung.
+    const supabase = getPublicClient()
 
     try {
         const { data, error } = await supabase
@@ -113,15 +106,15 @@ export async function saveMaintenanceSettings(
     settings: MaintenanceSettings
 ): Promise<{ syncedToSupabase: boolean }> {
     writeLocalMaintenanceSettings(settings)
-    const supabase = getSupabaseBrowser()
-    if (!supabase) return { syncedToSupabase: false }
+    if (!isSupabaseConfigured()) return { syncedToSupabase: false }
+    // Ditulis dengan sesi admin yang sedang login (RLS: hanya admin).
+    const supabase = getBrowserClient()
 
     try {
         const { error } = await supabase.from('site_settings').upsert(
             {
                 key: 'maintenance_config',
                 value: settings,
-                updated_at: new Date().toISOString(),
             },
             { onConflict: 'key' }
         )

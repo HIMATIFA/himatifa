@@ -3,7 +3,7 @@
 import { useRef, useEffect, useState, useCallback, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { createBrowserClient } from '@supabase/ssr'
+import { getPublicClient } from '@/lib/supabase/public'
 import {
     motion,
     AnimatePresence,
@@ -194,10 +194,7 @@ export default function HomeClient() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getPublicClient(),
         []
     )
 
