@@ -1,0 +1,21 @@
+version: 2
+updates:
+  # Dependency npm (pnpm-lock.yaml). Minor & patch digabung jadi satu PR mingguan;
+  # update major tetap PR terpisah agar bisa direview satu per satu.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-dan-patch:
+        update-types: [minor, patch]
+
+  # GitHub Actions yang di-pin ke SHA: Dependabot memperbarui SHA + komentar versinya.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
