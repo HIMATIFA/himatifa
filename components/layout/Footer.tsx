@@ -11,7 +11,7 @@ export function Footer() {
             <div className="relative mx-auto max-w-7xl">
                 <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
                     <div className="lg:col-span-4 lg:pr-4">
-                        <Link href="/public" className="group inline-flex items-center gap-3 font-bold">
+                        <Link href="/" className="group inline-flex items-center gap-3 font-bold">
                             <div className="grid size-10 place-items-center rounded-xl border border-slate-800 bg-slate-900 p-1.5 transition-colors group-hover:border-blue-500/50">
                                 <Image
                                     src="/himatifa1.png"
