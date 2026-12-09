@@ -1794,16 +1794,7 @@ Tidak membutuhkan pengembangan fitur, hanya input lewat dashboard setelah Fase 1
 
 ## 23. Handover Checklist
 
-### Akses & kredensial (diserahkan di luar repository)
-
-- [ ] Akses GitHub `HIMATIFA/himatifa` (write/admin)
-- [ ] Akses Supabase project (owner/developer)
-- [ ] Akses Vercel project & domain `himatifa.or.id`
-- [ ] API key Gemini milik organisasi (dan siapa yang membayar)
-- [ ] Daftar akun dashboard per role (admin/sekum/bendum/adminekraf)
-- [ ] Data rekening/e-wallet/QRIS & nomor WhatsApp admin yang berlaku
-
-### Verifikasi oleh developer penerus
+### Verifikasi lanjutan
 
 - [ ] `pnpm install && pnpm dev` berjalan dengan `.env.local` sendiri
 - [ ] Schema, RLS, storage policy di-pull dan ter-commit (§17.5)
