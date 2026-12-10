@@ -4,6 +4,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { downloadCsv, todayStamp } from '@/lib/client/csv'
 import { showCrudToast } from '@/app/utils/swal'
+import { DEFAULT_CATEGORY_NAMES, fetchCategoryNames, withCurrentOption } from '@/lib/content/categories'
 import {
     Plus,
     Edit3,
@@ -86,6 +87,7 @@ export default function AdminBeritaPage() {
             getBrowserClient(),
         []
     )
+    const [categoryOptions, setCategoryOptions] = useState<string[]>(DEFAULT_CATEGORY_NAMES.Berita)
 
     const fetchArticles = async () => {
         setIsLoading(true)
@@ -105,6 +107,7 @@ export default function AdminBeritaPage() {
 
     useEffect(() => {
         fetchArticles()
+        fetchCategoryNames(supabase, 'Berita').then(setCategoryOptions)
     }, [])
 
     const filteredArticles = useMemo(() => {
@@ -662,11 +665,11 @@ export default function AdminBeritaPage() {
                                         onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                                         className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     >
-                                        <option value="Liputan Kegiatan">Liputan Kegiatan</option>
-                                        <option value="Rilis Pers">Rilis Pers</option>
-                                        <option value="Opini & Artikel">Opini & Artikel</option>
-                                        <option value="Prestasi Mahasiswa">Prestasi Mahasiswa</option>
-                                        <option value="Pengumuman">Pengumuman</option>
+                                        {withCurrentOption(categoryOptions, formData.category).map((name) => (
+                                            <option key={name} value={name}>
+                                                {name}
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
 

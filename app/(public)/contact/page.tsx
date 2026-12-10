@@ -10,6 +10,8 @@ import {
     type Variants
 } from 'framer-motion'
 import { inquiryCategories } from '@/app/data'
+import { phoneDigits } from '@/lib/content/site-profile'
+import { useSiteProfile } from '@/lib/content/use-site-profile'
 import { submitContactAction } from '@/app/actions/contact'
 import {
     ArrowLeft,
@@ -68,6 +70,7 @@ function BackToTop() {
 }
 
 export default function ContactPage() {
+    const profile = useSiteProfile()
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isSubmitted, setIsSubmitted] = useState(false)
     const [submitError, setSubmitError] = useState<string | null>(null)
@@ -168,20 +171,23 @@ export default function ContactPage() {
                                 </div>
 
                                 <p className="mt-4 text-xs sm:text-sm leading-relaxed text-slate-300 font-medium">
-                                    Gedung F Lantai 3, FT Universitas Muhammadiyah Surabaya.<br />
-                                    Jl. Sutorejo No. 59, Mulyorejo, Surabaya, Jawa Timur 60113.
+                                    {profile.address.split('\n').filter(Boolean).map((line, idx) => (
+                                        <span key={idx} className="block">
+                                            {line}
+                                        </span>
+                                    ))}
                                 </p>
 
                                 <div className="mt-5 flex items-center gap-2 text-xs font-semibold text-slate-400 border-t border-slate-800 pt-4">
                                     <Clock className="size-3.5 text-blue-400" />
-                                    <span>Jam Pelayanan: Senin – Jumat (09.00 – 16.30 WIB)</span>
+                                    <span>Jam Pelayanan: {profile.officeHours}</span>
                                 </div>
                             </div>
                         </motion.div>
 
                         <motion.div variants={reveal} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1">
                             <a
-                                href="mailto:himatifa@um-surabaya.ac.id"
+                                href={`mailto:${profile.email}`}
                                 className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-blue-300 hover:shadow-sm"
                             >
                                 <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-600 border border-blue-100 group-hover:bg-blue-600 group-hover:text-white transition-colors">
@@ -192,7 +198,7 @@ export default function ContactPage() {
                                         Email Resmi Organisasi
                                     </span>
                                     <h4 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
-                                        himatifa@um-surabaya.ac.id
+                                        {profile.email}
                                     </h4>
                                     <p className="mt-0.5 text-[11px] text-slate-500 font-medium">
                                         Surat resmi, undangan, & proposal kemitraan
@@ -201,7 +207,7 @@ export default function ContactPage() {
                             </a>
 
                             <a
-                                href="https://wa.me/6289601261250"
+                                href={`https://wa.me/${phoneDigits(profile.phone)}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="group flex items-start gap-3.5 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs transition hover:border-emerald-300 hover:shadow-sm"
@@ -214,7 +220,7 @@ export default function ContactPage() {
                                         WhatsApp Humas
                                     </span>
                                     <h4 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-600 transition-colors">
-                                        +62 896-0126-1250
+                                        {profile.phone}
                                     </h4>
                                     <p className="mt-0.5 text-[11px] text-slate-500 font-medium">
                                         Layanan komunikasi cepat perwakilan humas
