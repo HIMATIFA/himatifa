@@ -62,7 +62,7 @@
 | R2 Integritas pesanan | ✅ Ditangani | `createOrderAction` → RPC `create_ekraf_order`. Harga, total, biaya admin, dan stok dihitung trigger dari `ekraf_products`. |
 | R3 Paparan PII | ✅ Ditangani | <ul><li>Data aspirasi publik lewat RPC tanpa nama/NIM.</li><li>Pesanan dilacak dengan token acak di fragmen URL dan dicocokkan *exact* di server; PII dimasking.</li><li>Bucket `sekum-arsip` privat + signed URL.</li><li>Grant per kolom, misalnya `bph_members.nim` tidak terbaca anon.</li></ul> |
 | R4 Schema tidak diversikan | ✅ Ditangani | 6 migration idempoten di `supabase/migrations/` beserta 66 test RLS (PGlite). Karena migration direkonstruksi dari kode, **wajib gladi di staging** dulu. |
-| R5 Chatbot | ✅ Ditangani | Same-origin check, validasi zod, batas body 64 KB, rate limit per IP + kuota harian global, timeout 20 detik, guardrail prompt. |
+| R5 Chatbot | ✅ Ditangani | Same-origin check, validasi zod, batas body 64 KB, rate limit per IP + kuota harian global, timeout 20 detik, guardrail prompt. Riwayat chat dari browser tidak pernah diberi role `model`, sehingga balasan CS palsu tidak bisa dipakai untuk prompt injection (temuan CodeQL `js/system-prompt-injection`). |
 | R6 Rate limit login | ✅ Ditangani | Rate limit di database (key IP/email di-HMAC), lockout progresif per akun & IP, ditambah TOTP MFA. |
 | R7 Build error disembunyikan | ✅ Ditangani | `ignoreBuildErrors` dihapus; `tsc`, ESLint, test, dan build berjalan di CI. |
 | R8 Signup terbuka | ⚠️ **Perlu aksi di Dashboard** | `config.toml` lokal sudah mematikan signup; di produksi harus dimatikan manual (runbook §4.1). |
@@ -75,7 +75,7 @@
 | R15 Cookie sesi | ℹ️ Disengaja | Sesi berakhir saat browser ditutup; didokumentasikan di `lib/supabase/config.ts`. |
 | R16 Maintainability | ⏳ Tetap | File besar belum dipecah. |
 | R17 Artefak repo | ✅ Ditangani | `.idea/` dan `tsconfig.tsbuildinfo` dikeluarkan dari Git; SRS di-rename menjadi `.docx`. |
-| R18 Test & CI | ✅ Ditangani | 129 test (63 unit + 66 RLS); workflow CI & Security. |
+| R18 Test & CI | ✅ Ditangani | 135 test (69 unit + 66 RLS); workflow CI & Security. |
 
 ### 0.2 Status pekerjaan tertunda (§13.2)
 
@@ -1745,7 +1745,7 @@ Akun dashboard: buat user di Supabase Auth, lalu tambahkan baris `profiles` (`id
 |---|---|
 | `pnpm typecheck` | `next typegen` (tipe route + `next-env.d.ts`, yang tidak di-commit), lalu `tsc --noEmit` |
 | `pnpm lint` | ESLint 9 (flat config, `eslint-config-next` core-web-vitals + typescript, ditambah aturan keamanan). Hasil: 0 error. |
-| `pnpm test` | 63 unit test (`tests/unit`): role, CSP, validasi, privasi/CSV, rate limit, request, db-errors, helper berita. |
+| `pnpm test` | 69 unit test (`tests/unit`): role, CSP, validasi, privasi/CSV, rate limit, request, db-errors, helper berita, penyusunan input chatbot. |
 | `pnpm test:db` | 66 test RLS & logika bisnis di Postgres (PGlite, `tests/db`): matriks akses per role, RPC publik, trigger harga/stok, idempotensi migrasi. |
 | `pnpm check` | typecheck + lint + seluruh test |
 
