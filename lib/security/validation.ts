@@ -153,6 +153,21 @@ export const presensiSchema = z.object({
 })
 
 // ---------------------------------------------------------------------------
+// Pendaftaran agenda
+// ---------------------------------------------------------------------------
+export const eventRegistrationSchema = z.object({
+    agendaId: z.uuid('Agenda tidak valid.'),
+    fullName: text(2, 120, 'Nama lengkap'),
+    nim: nimField,
+    whatsapp: phoneField,
+    consent: z.preprocess(
+        (v) => v === true || v === 'on' || v === 'true',
+        z.literal(true, 'Centang persetujuan penggunaan data untuk melanjutkan.')
+    ),
+    website: honeypot,
+})
+
+// ---------------------------------------------------------------------------
 // Chatbot
 // ---------------------------------------------------------------------------
 export const CHAT_USER_MAX_CHARS = 1000

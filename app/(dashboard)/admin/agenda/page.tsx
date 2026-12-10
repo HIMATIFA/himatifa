@@ -4,6 +4,9 @@ import { useState, useEffect, useMemo } from 'react'
 import { getBrowserClient } from '@/lib/supabase/browser'
 import { downloadCsv, todayStamp } from '@/lib/client/csv'
 import { showCrudToast } from '@/app/utils/swal'
+import { friendlyDbError } from '@/lib/security/db-errors'
+import { DEFAULT_CATEGORY_NAMES, fetchCategoryNames, withCurrentOption } from '@/lib/content/categories'
+import { AgendaParticipantsModal } from '@/components/admin/AgendaParticipantsModal'
 import {
     Plus,
     Edit3,
@@ -17,7 +20,8 @@ import {
     ChevronRight,
     Tag,
     X,
-    Loader2
+    Loader2,
+    Users
 } from 'lucide-react'
 
 export interface AgendaItem {
@@ -30,6 +34,8 @@ export interface AgendaItem {
     location: string
     division: string
     description: string | null
+    registration_open?: boolean
+    registration_quota?: number | null
 }
 
 interface AgendaForm {
@@ -42,6 +48,8 @@ interface AgendaForm {
     location: string
     division: string
     description: string
+    registrationOpen: boolean
+    registrationQuota: string
 }
 
 function formatTanggalAgenda(dateStr: string) {
@@ -75,13 +83,29 @@ export default function AdminAgendaPage() {
         location: 'Kampus UMSURA',
         division: 'BPH HIMATIFA',
         description: '',
+        registrationOpen: true,
+        registrationQuota: '',
     })
+
+    const [typeOptions, setTypeOptions] = useState<string[]>(DEFAULT_CATEGORY_NAMES.Agenda)
+    const [registrationCounts, setRegistrationCounts] = useState<Record<string, number>>({})
+    const [participantsAgenda, setParticipantsAgenda] = useState<AgendaItem | null>(null)
 
     const supabase = useMemo(
         () =>
             getBrowserClient(),
         []
     )
+
+    const fetchRegistrationCounts = async () => {
+        const { data, error } = await supabase.rpc('get_agenda_registration_summary')
+        if (error) return
+        const counts: Record<string, number> = {}
+        for (const row of (data as { agenda_id: string; registered: number }[]) ?? []) {
+            counts[row.agenda_id] = Number(row.registered)
+        }
+        setRegistrationCounts(counts)
+    }
 
     const fetchAgendas = async () => {
         setIsLoading(true)
@@ -101,6 +125,8 @@ export default function AdminAgendaPage() {
 
     useEffect(() => {
         fetchAgendas()
+        fetchRegistrationCounts()
+        fetchCategoryNames(supabase, 'Agenda').then(setTypeOptions)
     }, [])
 
     const filteredAgendas = useMemo(() => {
@@ -159,6 +185,8 @@ export default function AdminAgendaPage() {
             location: 'Kampus UMSURA',
             division: 'BPH HIMATIFA',
             description: '',
+            registrationOpen: true,
+            registrationQuota: '',
         })
         setIsModalOpen(true)
     }
@@ -175,6 +203,8 @@ export default function AdminAgendaPage() {
             location: item.location || 'Kampus UMSURA',
             division: item.division || 'BPH HIMATIFA',
             description: item.description || '',
+            registrationOpen: item.registration_open ?? true,
+            registrationQuota: item.registration_quota ? String(item.registration_quota) : '',
         })
         setIsModalOpen(true)
     }
@@ -182,6 +212,13 @@ export default function AdminAgendaPage() {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setFormError(null)
+
+        const quotaText = formData.registrationQuota.trim()
+        const quota = quotaText === '' ? null : Number(quotaText)
+        if (quota !== null && (!Number.isInteger(quota) || quota < 1 || quota > 100000)) {
+            setFormError('Kuota peserta harus bilangan bulat 1–100000, atau dikosongkan untuk tanpa batas.')
+            return
+        }
         setIsSaving(true)
 
         const payload = {
@@ -193,6 +230,8 @@ export default function AdminAgendaPage() {
             location: formData.location.trim() || 'Kampus UMSURA',
             division: formData.division.trim() || 'BPH HIMATIFA',
             description: formData.description.trim() || null,
+            registration_open: formData.registrationOpen,
+            registration_quota: quota,
         }
 
         if (formData.id) {
@@ -202,8 +241,9 @@ export default function AdminAgendaPage() {
                 .eq('id', formData.id)
 
             if (error) {
-                setFormError(`Gagal memperbarui agenda: ${error.message}`)
-                showCrudToast(`Gagal memperbarui agenda: ${error.message}`, 'error')
+                const message = friendlyDbError(error, 'Gagal memperbarui agenda. Periksa koneksi dan hak akses Anda.')
+                setFormError(message)
+                showCrudToast(message, 'error')
                 setIsSaving(false)
                 return
             }
@@ -212,8 +252,9 @@ export default function AdminAgendaPage() {
             const { error } = await supabase.from('agenda').insert(payload)
 
             if (error) {
-                setFormError(`Gagal menambahkan agenda: ${error.message}`)
-                showCrudToast(`Gagal menambahkan agenda: ${error.message}`, 'error')
+                const message = friendlyDbError(error, 'Gagal menambahkan agenda. Periksa koneksi dan hak akses Anda.')
+                setFormError(message)
+                showCrudToast(message, 'error')
                 setIsSaving(false)
                 return
             }
@@ -232,7 +273,7 @@ export default function AdminAgendaPage() {
         const { error } = await supabase.from('agenda').delete().in('id', ids)
 
         if (error) {
-            showCrudToast(`Gagal menghapus agenda: ${error.message}`, 'error')
+            showCrudToast(friendlyDbError(error, 'Gagal menghapus agenda.'), 'error')
         } else {
             setSelectedItems((prev) => prev.filter((id) => !ids.includes(id)))
             showCrudToast(`${ids.length} agenda berhasil dihapus.`, 'success')
@@ -249,7 +290,7 @@ export default function AdminAgendaPage() {
             .in('id', selectedItems)
 
         if (error) {
-            showCrudToast(`Gagal mengubah status: ${error.message}`, 'error')
+            showCrudToast(friendlyDbError(error, 'Gagal mengubah status agenda.'), 'error')
         } else {
             const count = selectedItems.length
             setSelectedItems([])
@@ -260,8 +301,11 @@ export default function AdminAgendaPage() {
     }
 
     const handleExportCSV = () => {
-        const headers = ['Nama Agenda', 'Tipe', 'Status', 'Tanggal', 'Waktu', 'Lokasi', 'Pelaksana / Divisi', 'Keterangan']
-        const rows = filteredAgendas.map((a) => [a.title, a.type, a.status, a.date, a.time, a.location, a.division, a.description || '-'])
+        const headers = ['Nama Agenda', 'Tipe', 'Status', 'Tanggal', 'Waktu', 'Lokasi', 'Pelaksana / Divisi', 'Keterangan', 'Pendaftar', 'Kuota']
+        const rows = filteredAgendas.map((a) => [
+            a.title, a.type, a.status, a.date, a.time, a.location, a.division, a.description || '-',
+            registrationCounts[a.id] ?? 0, a.registration_quota ?? 'Tanpa batas',
+        ])
         downloadCsv(`agenda-himatifa-${todayStamp()}.csv`, [headers, ...rows])
     }
 
@@ -455,6 +499,16 @@ export default function AdminAgendaPage() {
                                                                 <Tag className="size-3" />
                                                                 {item.type || 'Program Kerja'}
                                                             </span>
+                                                            <span
+                                                                className={`inline-flex items-center gap-1 text-[10px] font-semibold ${
+                                                                    item.registration_open === false ? 'text-slate-400' : 'text-emerald-600'
+                                                                }`}
+                                                            >
+                                                                <Users className="size-3" />
+                                                                {registrationCounts[item.id] ?? 0}
+                                                                {item.registration_quota ? `/${item.registration_quota}` : ''} peserta
+                                                                {item.registration_open === false ? ' · ditutup' : ''}
+                                                            </span>
                                                         {item.description && (
                                                             <span className="text-[10px] text-slate-400 line-clamp-1 max-w-xs">
                                                                     • {item.description}
@@ -519,6 +573,14 @@ export default function AdminAgendaPage() {
 
                                         <td className="px-5 py-4 text-right">
                                             <div className="flex items-center justify-end gap-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setParticipantsAgenda(item)}
+                                                    title="Lihat Peserta Terdaftar"
+                                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors cursor-pointer"
+                                                >
+                                                    <Users className="size-4" />
+                                                </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => openEditModal(item)}
@@ -622,11 +684,11 @@ export default function AdminAgendaPage() {
                                         onChange={(e) => setFormData({ ...formData, type: e.target.value })}
                                         className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     >
-                                        <option value="Program Kerja">Program Kerja</option>
-                                        <option value="Rapat Internal">Rapat Internal</option>
-                                        <option value="Seminar / Workshop">Seminar / Workshop</option>
-                                        <option value="Lomba / Kompetisi">Lomba / Kompetisi</option>
-                                        <option value="Pengabdian Masyarakat">Pengabdian Masyarakat</option>
+                                        {withCurrentOption(typeOptions, formData.type).map((name) => (
+                                            <option key={name} value={name}>
+                                                {name}
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
 
@@ -712,6 +774,36 @@ export default function AdminAgendaPage() {
                                 />
                             </div>
 
+                            <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 sm:grid-cols-2">
+                                <label className="flex items-start gap-2.5 cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={formData.registrationOpen}
+                                        onChange={(e) => setFormData({ ...formData, registrationOpen: e.target.checked })}
+                                        className="mt-0.5 size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                    />
+                                    <span>
+                                        <span className="block font-bold text-slate-700">Buka pendaftaran peserta</span>
+                                        <span className="text-[11px] text-slate-500">
+                                            Tombol &quot;Daftar Acara&quot; tampil di halaman publik selama agenda belum selesai.
+                                        </span>
+                                    </span>
+                                </label>
+                                <div>
+                                    <label className="mb-1.5 block font-bold text-slate-700">Kuota Peserta (opsional)</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={100000}
+                                        inputMode="numeric"
+                                        value={formData.registrationQuota}
+                                        onChange={(e) => setFormData({ ...formData, registrationQuota: e.target.value })}
+                                        placeholder="Kosongkan = tanpa batas"
+                                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
+                                    />
+                                </div>
+                            </div>
+
                             <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
                                 <button
                                     type="button"
@@ -732,6 +824,14 @@ export default function AdminAgendaPage() {
                         </form>
                     </div>
                 </div>
+            )}
+
+            {participantsAgenda && (
+                <AgendaParticipantsModal
+                    agenda={participantsAgenda}
+                    onClose={() => setParticipantsAgenda(null)}
+                    onChanged={fetchRegistrationCounts}
+                />
             )}
         </div>
     )
