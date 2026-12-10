@@ -20,6 +20,12 @@ const MESSAGES: Record<string, string> = {
     INVALID_NOTES: 'Catatan terlalu panjang.',
     ALREADY_CHECKED_IN: 'NIM ini sudah tercatat hadir pada sesi ini.',
     MFA_REQUIRED_TO_ENABLE: 'Verifikasi MFA (sesi AAL2) diperlukan untuk mewajibkan MFA bagi pengurus.',
+    AGENDA_NOT_FOUND: 'Agenda tidak ditemukan atau belum dipublikasikan.',
+    REGISTRATION_CLOSED: 'Pendaftaran untuk agenda ini sudah ditutup.',
+    REGISTRATION_FULL: 'Kuota peserta agenda ini sudah penuh.',
+    ALREADY_REGISTERED: 'NIM ini sudah terdaftar pada agenda tersebut.',
+    INVALID_SETTINGS: 'Pengaturan tidak valid. Pastikan semua tautan diawali https://.',
+    FORBIDDEN: 'Anda tidak memiliki akses untuk data ini.',
 }
 
 export function dbErrorCode(error: { message?: string } | null | undefined): string | null {

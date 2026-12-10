@@ -362,6 +362,11 @@ begin
         if v_changed is null then
             return null; -- UPDATE tanpa perubahan: tidak dicatat
         end if;
+        -- Penghitung baca berita bertambah tiap kunjungan: bukan mutasi oleh pengguna,
+        -- tidak dicatat agar audit log tidak dibanjiri.
+        if tg_table_name = 'berita' and v_changed = array['views'] then
+            return null;
+        end if;
     end if;
 
     insert into public.audit_log (

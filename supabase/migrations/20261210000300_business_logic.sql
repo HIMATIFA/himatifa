@@ -142,7 +142,8 @@ begin
     end if;
 
     case p_payment_option
-        when 'qris' then v_payment_method := 'Tunai / QRIS'; v_admin_fee := 1000;
+        -- QRIS dicatat terpisah agar server dapat membuat QRIS dinamis bernominal pas.
+        when 'qris' then v_payment_method := 'QRIS'; v_admin_fee := 1000;
         when 'cod' then v_payment_method := 'Tunai / QRIS';
         when 'seabank' then v_payment_method := 'SeaBank';
         when 'dana' then v_payment_method := 'DANA';
@@ -446,6 +447,18 @@ set search_path = ''
 as $$
 begin
     new.updated_at := now();
+    -- Profil situs tampil di footer/kontak publik: tautan wajib https (cegah javascript:).
+    if new.key = 'site_profile' and (
+        jsonb_typeof(new.value) <> 'object'
+        or exists (
+            select 1
+            from jsonb_each(coalesce(new.value -> 'social', '{}'::jsonb)) l
+            where jsonb_typeof(l.value) <> 'string'
+               or (l.value #>> '{}' <> '' and l.value #>> '{}' !~ '^https://[^\s"<>]+$')
+        )
+    ) then
+        raise exception 'HMT:INVALID_SETTINGS' using errcode = '22023';
+    end if;
     if new.key = 'security_config'
        and lower(coalesce(new.value ->> 'requireMfaForStaff', 'false')) = 'true'
        and coalesce(auth.jwt() ->> 'role', '') = 'authenticated'
