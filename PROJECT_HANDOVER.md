@@ -61,7 +61,7 @@
 | R1 Otorisasi server | ✅ Ditangani | <ul><li>`proxy.ts` di root me-refresh sesi dan menggerbangi dashboard.</li><li>`requireStaff`/`requireRole` dipanggil di setiap layout segmen (`lib/auth/staff.ts`).</li><li>Role hanya dibaca dari `profiles`; fallback `user_metadata` dihapus.</li><li>RLS ditulis ulang dengan prinsip *deny-by-default*.</li></ul> |
 | R2 Integritas pesanan | ✅ Ditangani | `createOrderAction` → RPC `create_ekraf_order`. Harga, total, biaya admin, dan stok dihitung trigger dari `ekraf_products`. |
 | R3 Paparan PII | ✅ Ditangani | <ul><li>Data aspirasi publik lewat RPC tanpa nama/NIM.</li><li>Pesanan dilacak dengan token acak di fragmen URL dan dicocokkan *exact* di server; PII dimasking.</li><li>Bucket `sekum-arsip` privat + signed URL.</li><li>Grant per kolom, misalnya `bph_members.nim` tidak terbaca anon.</li></ul> |
-| R4 Schema tidak diversikan | ✅ Ditangani | 6 migration idempoten di `supabase/migrations/` beserta 66 test RLS (PGlite). Karena migration direkonstruksi dari kode, **wajib gladi di staging** dulu. |
+| R4 Schema tidak diversikan | ✅ Ditangani | 7 migration idempoten di `supabase/migrations/` beserta 97 test database/RLS (PGlite). Karena migration direkonstruksi dari kode, **wajib gladi di staging** dulu. |
 | R5 Chatbot | ✅ Ditangani | Same-origin check, validasi zod, batas body 64 KB, rate limit per IP + kuota harian global, timeout 20 detik, guardrail prompt. Riwayat chat dari browser tidak pernah diberi role `model`, sehingga balasan CS palsu tidak bisa dipakai untuk prompt injection (temuan CodeQL `js/system-prompt-injection`). |
 | R6 Rate limit login | ✅ Ditangani | Rate limit di database (key IP/email di-HMAC), lockout progresif per akun & IP, ditambah TOTP MFA. |
 | R7 Build error disembunyikan | ✅ Ditangani | `ignoreBuildErrors` dihapus; `tsc`, ESLint, test, dan build berjalan di CI. |
@@ -69,29 +69,29 @@
 | R9 Kode bentrok | ✅ Ditangani | Kode acak CSPRNG (Crockford base32) + constraint UNIQUE + pencocokan exact. |
 | R10 Stok | ✅ Ditangani | Trigger `ekraf_orders_apply_stock`. |
 | R11 Upload tanpa validasi server | ✅ Ditangani | Batas ukuran & MIME per bucket + policy per role. Bukti bayar divalidasi *magic bytes* di server. |
-| R12 Fitur palsu | ✅ Ditangani | <ul><li>Form kontak → `contact_messages` + inbox `/admin/pesan`.</li><li>Upload bukti bayar berfungsi sungguhan.</li><li>Halaman `/presensi/[code]` tersedia.</li></ul> |
+| R12 Fitur palsu | ✅ Ditangani | <ul><li>Form kontak → `contact_messages` + inbox `/admin/pesan`.</li><li>Upload bukti bayar berfungsi sungguhan.</li><li>Halaman `/presensi/[code]` tersedia.</li><li>Pendaftaran agenda di `/events` tersimpan ke database (kuota, cegah NIM ganda) dan bisa dikelola admin.</li></ul> |
 | R13 Maintenance overlay | ⏳ Tetap | Masih berupa overlay di klien, dipakai sebagai pemberitahuan (bukan kontrol akses). |
-| R14 Data hard-coded | ⏳ Tetap | Rekening, WA, dan FAQ masih di kode. |
+| R14 Data hard-coded | ⚠️ Sebagian | Kontak, alamat, jam pelayanan, dan media sosial (footer & `/contact`) kini dari Admin → Pengaturan (`site_settings.site_profile`). Rekening, WA admin Ekraf, dan FAQ masih di kode. |
 | R15 Cookie sesi | ℹ️ Disengaja | Sesi berakhir saat browser ditutup; didokumentasikan di `lib/supabase/config.ts`. |
 | R16 Maintainability | ⏳ Tetap | File besar belum dipecah. |
 | R17 Artefak repo | ✅ Ditangani | `.idea/` dan `tsconfig.tsbuildinfo` dikeluarkan dari Git; SRS di-rename menjadi `.docx`. |
-| R18 Test & CI | ✅ Ditangani | 135 test (69 unit + 66 RLS); workflow CI & Security. |
+| R18 Test & CI | ✅ Ditangani | 199 test (102 unit + 97 database/RLS) ditambah uji E2E browser lokal; workflow CI & Security. |
 
 ### 0.2 Status pekerjaan tertunda (§13.2)
 
 | # | Pekerjaan | Status |
 |---|---|---|
-| 1 | Payment gateway | ⏳ Belum. Prasyaratnya sudah siap: harga dihitung server, token pesanan, upload bukti. |
+| 1 | Payment gateway | ⚠️ Sebagian: **QRIS dinamis** (nominal otomatis dari total pesanan di database, dibangkitkan server dari QRIS HIMATIFA, `lib/payments/`). Konfirmasi tetap manual (bukti bayar + cek admin) karena belum ada API PJP/aggregator. |
 | 2 | Hardening chatbot | ✅ (R5) |
 | 3–6 | Pengisian data (foto pengurus, kas, surat, produk) | Tugas operasional pengurus. Katalog statis hanya untuk tampilan; produk tanpa ID database tidak bisa dipesan. |
 | 7 | RBAC server-side | ✅ (R1) |
 | 8 | Schema/RLS/storage ke migration | ✅ (R4) |
 | 9 | Check-in presensi | ✅ `/presensi/[code]` + RPC `presensi_checkin` |
 | 10 | Form kontak | ✅ |
-| 11 | Pencatat `page_views` & `views` berita | ⏳ Belum |
-| 12 | `events` vs `agenda` | ⏳ Belum: overview & analytics masih membaca `events`. |
-| 13 | Media library & kategori | ⏳ Belum (masih mockup). |
-| 14 | Simpan pengaturan umum/sosial | ⚠️ Sebagian: pengaturan keamanan (wajib MFA) & maintenance sudah tersimpan; setelan umum/sosial masih mockup. |
+| 11 | Pencatat `page_views` & `views` berita | ✅ `/api/track` + RPC `track_page_view` (tanpa cookie, hormati DNT/GPC); `views` berita naik sekali per pengunjung per 12 jam; dashboard memakai RPC `get_site_analytics`. |
+| 12 | `events` vs `agenda` | ✅ Overview & analytics membaca `agenda`. |
+| 13 | Media library & kategori | ✅ Media Library di bucket Storage `media`; kategori di tabel `content_categories` (rename otomatis merambat ke berita/agenda). |
+| 14 | Simpan pengaturan umum/sosial | ✅ Profil situs, media sosial, dan sakelar pendaftaran acara tersimpan di `site_settings` dan dipakai footer/kontak/events. Tab Branding hanya informasi (logo diganti lewat file di `public/`). |
 | 15 | Link `#` & gambar showcase | ⏳ Konten: `showcase-1..3.jpg` belum ada, UI menampilkan placeholder. |
 | 16 | Badge sidebar | ✅ Angka hard-coded dihapus; badge pesan kontak dihitung dari data nyata (realtime). |
 | 17 | Stok/`sales_count` | ✅ (R10) |
@@ -128,11 +128,13 @@
 4. Di GitHub: aktifkan branch protection + required checks, dan *private vulnerability reporting* (runbook §4.3).
 5. Seluruh staf mendaftarkan MFA, lalu aktifkan "Wajibkan MFA" (runbook §6.2).
 6. Anggap dokumen `sekum-arsip` yang dulu publik sudah terekspos, dan tinjau isinya.
-7. Kompres `public/oscar.mp4` (±10 MB). Ini belum dikerjakan karena lingkungan pengerjaan tidak memiliki ffmpeg.
+7. Uji QRIS dinamis dengan satu transaksi kecil sungguhan dan pastikan dana masuk ke merchant HIMATIFA (runbook §5.3).
+8. Opsional: jadwalkan `purge_page_views()` dan `purge_audit_log()` lewat pg_cron (runbook §8).
+9. Kompres `public/oscar.mp4` (±10 MB). Ini belum dikerjakan karena lingkungan pengerjaan tidak memiliki ffmpeg.
 
 ### 0.5 Utang teknis yang tersisa
 
-- **Warning ESLint:** 68 warning, tanpa error. Mayoritas `react-hooks/set-state-in-effect` (pola fetch di `useEffect`) dan `@next/next/no-img-element` (karena `images.unoptimized: true`).
+- **Warning ESLint:** 66 warning, tanpa error. Mayoritas `react-hooks/set-state-in-effect` (pola fetch di `useEffect`) dan `@next/next/no-img-element` (karena `images.unoptimized: true`).
 - **Fetch di browser:** halaman publik lain (beranda, events, departement, aspirasi) masih mengambil data di browser. Pola SSR dari `/news` bisa diterapkan bertahap.
 - **Lainnya:** R13, R14, R16, dan butir ⏳ di §0.2.
 
@@ -299,9 +301,9 @@ Tidak ada library state global. **[FAKTA]** State dikelola dengan `useState`/`us
 
 ### 4.9 Payment Integration
 
-**[FAKTA]** **Tidak ada payment gateway.** Pembayaran sepenuhnya manual:
+**[DIPERBARUI]** **Belum ada payment gateway dengan konfirmasi otomatis.** Pilihan pembayaran:
 - Transfer ke rekening SeaBank/DANA (nomor ditulis langsung di kode),
-- QRIS **statis** berupa gambar `public/qris.png`,
+- **QRIS dinamis**: server membangkitkan payload EMVCo dari QRIS statis HIMATIFA (NMID `ID1026574233668`) dengan nominal = total pesanan di database (tag 54, CRC dihitung ulang; `lib/payments/qris.ts`). Gambar `public/qris.png` hanya cadangan bila payload tidak tersedia,
 - COD di sekretariat,
 - Verifikasi oleh admin ekraf dengan mengubah status pesanan menjadi `Selesai`.
 

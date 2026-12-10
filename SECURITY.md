@@ -8,8 +8,6 @@
 2. Sertakan: halaman/endpoint terdampak, langkah reproduksi atau PoC, dampak yang diamati, dan kontak untuk tindak lanjut.
 3. Batasi pengujian seperlunya untuk membuktikan masalah: jangan mengakses, mengubah, atau menyimpan data orang lain, dan jangan melakukan uji beban/DoS.
 
-> Maintainer: aktifkan fitur ini di **Settings → Code security → Private vulnerability reporting**.
-
 Target penanganan (upaya terbaik pengurus, bukan SLA kontraktual):
 
 | Tahap | Target |

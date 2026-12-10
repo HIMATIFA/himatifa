@@ -15,6 +15,8 @@ Untuk maintainer yang men-deploy rilis *hardening* keamanan (branch `security/en
 | Bucket `sekum-arsip` menjadi privat. | URL publik lama ke arsip berhenti berfungsi. Dashboard memakai signed URL 60 detik, dan tautan lama di `surat_archives.file_url` dikonversi otomatis ke path. **Anggap dokumen yang dulu publik sudah pernah terekspos.** |
 | Pendaftaran akun publik dimatikan. | Akun staf hanya dibuat lewat undangan (§6). |
 | `app/middleware.ts` → `proxy.ts`. | Gerbang dashboard kini benar-benar berjalan. Halaman staf tidak bisa dibuka tanpa sesi dan role yang sesuai. |
+| Migrasi `20261210000500_features.sql`: pendaftaran agenda, analytics, kategori, bucket `media`, profil situs. | <ul><li>Tabel baru `event_registrations` (PII: nama, NIM, WA), hanya terbaca admin.</li><li>`page_views` mulai terisi dari `/api/track`.</li><li>Bucket publik `media` (5 MB; JPG/PNG/WebP/GIF/PDF, tanpa SVG), hanya admin yang bisa menulis.</li><li>Kunci `site_profile` & `site_features` di `site_settings` kini terbaca publik; jangan simpan data rahasia di sana.</li></ul> |
+| Pembayaran QRIS menjadi **dinamis**. | Nominal terisi otomatis dari total pesanan di database (payload EMVCo dibangkitkan di server dari QRIS statis HIMATIFA, NMID `ID1026574233668`). Pesanan QRIS baru tercatat dengan `payment_method = 'QRIS'`. Verifikasi pembayaran **tetap manual** (§9). |
 | Berita punya halaman detail `/news/<slug>` dan masuk sitemap. | Slug berita yang sudah ada otomatis memiliki URL publik. Pastikan hanya berita berstatus `Published` yang memang layak tayang. |
 
 ## 2. Prasyarat
@@ -74,6 +76,7 @@ Template lengkap ada di `.env.example`.
 | `RATE_LIMIT_SECRET` | Production | rahasia, minimal 32 byte acak (lihat di bawah tabel) |
 | `GEMINI_API_KEY` | Production | rahasia |
 | `GEMINI_MODEL`, `CHAT_DAILY_LIMIT` | Production | konfigurasi |
+| `QRIS_STATIC_PAYLOAD` | Production (opsional) | publik. Isi teks QRIS statis merchant (hasil decode gambar QR) **hanya** bila QRIS HIMATIFA diganti. Tanpa variabel ini dipakai QRIS bawaan di `lib/payments/merchant.ts`. Payload divalidasi (struktur TLV + CRC); bila tidak valid, server menolak memakainya dan halaman pesanan kembali ke gambar statis. |
 
 Membuat nilai `RATE_LIMIT_SECRET`:
 
@@ -92,7 +95,7 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 
    ```bash
    supabase link --project-ref <PROJECT_REF>
-   supabase migration list   # 6 migrasi 20261210* harus berstatus belum diterapkan
+   supabase migration list   # 7 migrasi 20261210* harus berstatus belum diterapkan
    supabase db push
    ```
 
@@ -165,6 +168,11 @@ curl -s "$URL/rest/v1/bph_members?select=nim&limit=1" -H "apikey: $KEY"; echo   
 - [ ] Login dengan setiap role: hanya menu dan halaman miliknya yang terbuka. Membuka URL milik role lain dialihkan ke beranda role sendiri.
 - [ ] **Aspirasi:** kirim aspirasi → mendapat tiket → tiket bisa dilacak.
 - [ ] **Pesanan Ekraf:** checkout → halaman pesanan (URL berisi `#t=`) → upload bukti → Adminekraf dapat melihat bukti.
+- [ ] **QRIS dinamis:** checkout memilih QRIS → halaman pesanan menampilkan QR bertuliskan "QRIS Dinamis". Scan dengan e-wallet (jangan bayar dulu): nama merchant **himatifa** dan nominal sudah terisi sama dengan total pesanan. Lakukan satu transaksi uji kecil, lalu pastikan dana masuk ke merchant HIMATIFA.
+- [ ] **Pendaftaran agenda:** buat agenda berkuota di Admin → Agenda → daftar dari `/events` → peserta muncul di tombol **Peserta** (bisa diekspor CSV); NIM yang sama ditolak; kuota penuh menutup tombol daftar.
+- [ ] **Analytics:** buka beberapa halaman publik, lalu Admin → Analytics menampilkan kunjungan. Halaman admin/login tidak tercatat.
+- [ ] **Kategori & Media:** tambah kategori → muncul di dropdown Berita/Agenda; upload gambar di Media Library → URL bisa disalin dan dibuka.
+- [ ] **Pengaturan profil:** ubah email/telepon/sosial → footer & halaman Kontak ikut berubah.
 - [ ] **Formulir kontak:** kirim pesan → muncul di Admin → Pesan Kontak, dan badge bertambah tanpa refresh.
 - [ ] **Presensi:** Sekum membuat sesi → buka `/presensi/<kode>` → check-in berhasil.
 - [ ] `/news` menampilkan berita; `/news/<slug>` memiliki judul, gambar, dan tautan Kompasiana yang benar.
@@ -225,6 +233,7 @@ Setelah itu hapus atau ban pengguna di Authentication → Users agar semua sesin
 |---|---|
 | Mingguan | Tinjau PR Dependabot dan hasil workflow **Security**: gitleaks, audit dependency, CodeQL. Workflow ini juga berjalan terjadwal setiap Senin untuk menangkap CVE baru. |
 | Bulanan | Tinjau Admin → Audit Log untuk aktivitas tak wajar. Tinjau daftar akun staf beserta role-nya. |
+| Triwulan | Bersihkan data kunjungan lama dengan `select public.purge_page_views();` (default > 400 hari, minimal 30 hari). Bisa dijadwalkan lewat pg_cron bersama purge audit log. |
 | Triwulan | Bersihkan audit log lama dengan `select public.purge_audit_log();`. Defaultnya menghapus entri > 400 hari, dengan batas minimal 90 hari. Bisa dijadwalkan lewat pg_cron. |
 | Pergantian kepengurusan | <ul><li>Offboarding akun lama (§6.4).</li><li>Alihkan kepemilikan Vercel, Supabase, Google AI Studio, dan GitHub.</li><li>Rotasi `SUPABASE_SECRET_KEY`, `RATE_LIMIT_SECRET`, dan `GEMINI_API_KEY`.</li></ul> |
 
@@ -250,4 +259,9 @@ Hindari merotasi *JWT secret* lama kecuali benar-benar bocor, karena semua sesi 
 - **Seluruh halaman di-render dinamis**, karena CSP memakai nonce per request: tidak ada cache HTML statis. `sitemap.xml` di-generate ulang paling lama tiap jam.
 - **Pelacakan pesanan** bergantung pada token di fragmen URL (`#t=`). Siapa pun yang memegang tautan lengkap dapat melihat status pesanan, dengan data pribadi dimasking.
 - **Chatbot:** kuota harian global `CHAT_DAILY_LIMIT` melindungi biaya API. Jawaban model tetap bisa keliru, jadi bukan sumber kebenaran untuk harga atau stok.
+- **QRIS dinamis bukan payment gateway.**
+  - QR hanya mengisi nominal secara otomatis; tidak ada callback/webhook dari bank, jadi aplikasi **tidak tahu** apakah pembeli benar-benar membayar.
+  - Status pesanan tetap diubah manual oleh admin Ekraf setelah mencocokkan bukti bayar dengan mutasi di aplikasi merchant (nominal unik per pesanan memudahkan pencocokan).
+  - Konfirmasi otomatis membutuhkan kerja sama dengan PJP/aggregator (mis. Midtrans, Xendit, DOKU) yang menerbitkan QRIS dengan API status.
+- **Analytics tanpa cookie & hemat data.** ID pengunjung acak (localStorage) dan ID sesi (sessionStorage), tanpa IP atau user-agent mentah. Browser dengan *Do Not Track* / *Global Privacy Control* tidak dilacak. Kode pesanan dan kode presensi di URL disamarkan sebelum disimpan.
 - **Query Supabase** di-retry otomatis oleh supabase-js (1/2/4 detik). Halaman berita memberi batas total 5 detik; saat database terganggu, daftar berita menampilkan pesan gangguan dan halaman detail mengembalikan 500 (bukan 404) agar mesin pencari tidak menghapus indeks.
