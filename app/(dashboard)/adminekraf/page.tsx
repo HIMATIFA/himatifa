@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
+import { resolvePaymentKind } from '@/lib/payments/payment-kind'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { getBrowserClient } from '@/lib/supabase/browser'
@@ -41,7 +42,7 @@ export type EkrafCategory =
     | 'Merchandise'
 
 export type OrderStatus = 'Diproses' | 'Selesai' | 'Batal'
-export type PaymentMethod = 'SeaBank' | 'DANA' | 'Tunai / QRIS'
+export type PaymentMethod = 'QRIS' | 'SeaBank' | 'DANA' | 'Tunai / QRIS'
 
 export interface EkrafProduct {
     id: string
@@ -66,6 +67,7 @@ export interface EkrafOrder {
     product_name: string
     qty: number
     unit_price: number
+    admin_fee?: number | null
     total_price: number
     order_date: string
     status: OrderStatus
@@ -332,6 +334,10 @@ export default function AdminEkrafPage() {
         const danaTotal = completedOrders
             .filter((o) => o.payment_method === 'DANA')
             .reduce((sum, o) => sum + o.total_price, 0)
+        // Data lama: QRIS tercatat 'Tunai / QRIS' dengan biaya admin > 0.
+        const qrisTotal = completedOrders
+            .filter((o) => resolvePaymentKind(o.payment_method, Number(o.admin_fee || 0)) === 'qris')
+            .reduce((sum, o) => sum + o.total_price, 0)
 
         return {
             activeProds,
@@ -348,7 +354,8 @@ export default function AdminEkrafPage() {
             maxChartRevenue,
             categoryStats,
             seabankTotal,
-            danaTotal
+            danaTotal,
+            qrisTotal
         }
     }, [products, orders])
 
@@ -662,6 +669,9 @@ export default function AdminEkrafPage() {
                     </span>
                     <span className="rounded-lg bg-white px-2.5 py-1 border border-slate-200 text-sky-700">
                         DANA: {formatRupiah(analytics.danaTotal)}
+                    </span>
+                    <span className="rounded-lg bg-white px-2.5 py-1 border border-slate-200 text-rose-700">
+                        QRIS: {formatRupiah(analytics.qrisTotal)}
                     </span>
                 </div>
             </div>
@@ -1488,7 +1498,8 @@ export default function AdminEkrafPage() {
                                         >
                                             <option value="DANA">DANA (087762728979)</option>
                                             <option value="SeaBank">SeaBank (087762728979)</option>
-                                            <option value="Tunai / QRIS">Tunai / QRIS</option>
+                                            <option value="QRIS">QRIS (NMID ID1026574233668)</option>
+                                            <option value="Tunai / QRIS">Tunai di Sekre</option>
                                         </select>
                                     </div>
 

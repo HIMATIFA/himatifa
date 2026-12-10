@@ -1,6 +1,8 @@
 'use server'
 
 import { headers } from 'next/headers'
+import { resolvePaymentKind, type PaymentKind } from '@/lib/payments/payment-kind'
+import { createDynamicQris, PAYMENT_WINDOW_MS, type DynamicQris } from '@/lib/payments/merchant'
 import { friendlyDbError } from '@/lib/security/db-errors'
 import { maskEmail, maskPhone } from '@/lib/security/privacy'
 import { consumeRateLimit, formatRetryAfter, RATE_LIMITS } from '@/lib/security/rate-limit'
@@ -84,6 +86,8 @@ export interface TrackedOrder {
     customerPhoneMasked: string
     customerEmailMasked: string
     paymentMethod: string | null
+    /** Metode bayar yang sudah dinormalisasi server (termasuk data lama). */
+    paymentKind: PaymentKind
     status: 'Diproses' | 'Selesai' | 'Batal'
     createdAt: string
     items: { id: string; name: string; price: number; qty: number }[]
@@ -91,6 +95,10 @@ export interface TrackedOrder {
     adminFee: number
     grandTotal: number
     proofUploadedAt: string | null
+    /** Batas pembayaran (ISO). */
+    expiresAt: string
+    /** QRIS dinamis bernominal pas; hanya untuk pesanan QRIS yang masih menunggu pembayaran. */
+    qris: DynamicQris | null
 }
 
 const ORDER_COLUMNS =
@@ -142,6 +150,11 @@ export async function getOrderAction(orderCode: string, token: string): Promise<
         const first = rows[0]
         const adminFee = rows.reduce((sum, r) => sum + Number(r.admin_fee || 0), 0)
         const grandTotal = rows.reduce((sum, r) => sum + Number(r.total_price || 0), 0)
+        const paymentKind = resolvePaymentKind(first.payment_method, adminFee)
+        const expiresAtMs = new Date(first.created_at).getTime() + PAYMENT_WINDOW_MS
+        const awaitingPayment = first.status === 'Diproses' && Date.now() < expiresAtMs
+        // Nominal QRIS selalu dari total di database, tidak pernah dari input klien.
+        const qris = paymentKind === 'qris' && awaitingPayment && grandTotal > 0 ? createDynamicQris(grandTotal) : null
         return {
             ok: true,
             order: {
@@ -150,6 +163,7 @@ export async function getOrderAction(orderCode: string, token: string): Promise<
                 customerPhoneMasked: maskPhone(first.customer_contact),
                 customerEmailMasked: maskEmail(first.customer_email),
                 paymentMethod: first.payment_method,
+                paymentKind,
                 status: first.status,
                 createdAt: first.created_at,
                 items: rows.map((r) => ({
@@ -162,6 +176,8 @@ export async function getOrderAction(orderCode: string, token: string): Promise<
                 adminFee,
                 grandTotal,
                 proofUploadedAt: first.payment_proof_uploaded_at,
+                expiresAt: new Date(expiresAtMs).toISOString(),
+                qris,
             },
         }
     } catch (err) {
