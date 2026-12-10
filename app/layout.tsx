@@ -2,6 +2,7 @@ import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
 import { headers } from 'next/headers'
 import { Plus_Jakarta_Sans, Geist_Mono } from 'next/font/google'
+import { PageViewTracker } from '@/components/analytics/PageViewTracker'
 import { JsonLd } from '@/components/seo/JsonLd'
 import './globals.css'
 
@@ -105,6 +106,7 @@ export default async function RootLayout({
         </head>
         <body className={`${jakarta.className} font-sans antialiased`}>
         {children}
+        <PageViewTracker />
         {process.env.NODE_ENV === 'production' && <Analytics />}
         </body>
         </html>

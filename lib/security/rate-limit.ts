@@ -24,6 +24,10 @@ export const RATE_LIMITS = {
     orderLookup: { bucket: 'order-lookup', limit: 300, windowSeconds: 10 * 60 },
     proofUpload: { bucket: 'proof-upload', limit: 15, windowSeconds: 60 * 60 },
     contact: { bucket: 'contact', limit: 10, windowSeconds: 60 * 60 },
+    // Banyak mahasiswa mendaftar dari satu Wi-Fi kampus; duplikasi NIM dicegah database.
+    eventRegister: { bucket: 'event-register', limit: 40, windowSeconds: 10 * 60 },
+    // Pencatat kunjungan: longgar (NAT kampus), hanya mencegah banjir data palsu.
+    pageView: { bucket: 'page-view', limit: 600, windowSeconds: 10 * 60 },
     // Check-in presensi terjadi serentak dari satu jaringan; duplikasi NIM dicegah database.
     presensi: { bucket: 'presensi', limit: 300, windowSeconds: 10 * 60 },
     presensiLookup: { bucket: 'presensi-lookup', limit: 600, windowSeconds: 10 * 60 },
