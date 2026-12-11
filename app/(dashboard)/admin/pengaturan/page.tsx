@@ -394,7 +394,7 @@ export default function AdminPengaturanPage() {
                                     <Image src="/himatifabg.png" alt="Ikon situs saat ini" width={48} height={48} className="object-contain" />
                                 </div>
                                 <p className="text-sm font-bold text-slate-900">Ikon / Favicon</p>
-                                <p className="mt-1 font-mono text-[11px] text-slate-500">public/himatifabg.png (ikon tab & Open Graph)</p>
+                                <p className="mt-1 font-mono text-[11px] text-slate-500">public/icons/* (ikon tab & layar utama) · public/himatifabg.png (Open Graph)</p>
                             </div>
                         </div>
 

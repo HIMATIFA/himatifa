@@ -178,6 +178,7 @@ export default function CheckoutPage() {
                     <div className="flex items-center gap-3">
                         <Link
                             href="/ekrafstore/cart"
+                            aria-label="Kembali ke keranjang"
                             className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-blue-600"
                         >
                             <ArrowLeft className="size-4" />
@@ -224,7 +225,7 @@ export default function CheckoutPage() {
 
                             <form className="grid gap-4 sm:grid-cols-2" onSubmit={(e) => e.preventDefault()}>
                                 <div className="sm:col-span-2">
-                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="checkout-1" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                         Nama Lengkap <span className="text-red-500">*</span>
                                     </label>
                                     <div className="relative">
@@ -233,7 +234,7 @@ export default function CheckoutPage() {
                                                 errors.name ? 'text-red-400' : 'text-slate-400'
                                             }`}
                                         />
-                                        <input
+                                        <input id="checkout-1"
                                             type="text"
                                             required
                                             value={customerName}
@@ -257,7 +258,7 @@ export default function CheckoutPage() {
                                 </div>
 
                                 <div>
-                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="checkout-2" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                         Nomor WhatsApp <span className="text-red-500">*</span>
                                     </label>
                                     <div className="relative">
@@ -266,7 +267,7 @@ export default function CheckoutPage() {
                                                 errors.phone ? 'text-red-400' : 'text-slate-400'
                                             }`}
                                         />
-                                        <input
+                                        <input id="checkout-2"
                                             type="tel"
                                             required
                                             value={customerPhone}
@@ -290,7 +291,7 @@ export default function CheckoutPage() {
                                 </div>
 
                                 <div>
-                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="checkout-3" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                         Email Aktif (Untuk Invite Akun) <span className="text-red-500">*</span>
                                     </label>
                                     <div className="relative">
@@ -299,7 +300,7 @@ export default function CheckoutPage() {
                                                 errors.email ? 'text-red-400' : 'text-slate-400'
                                             }`}
                                         />
-                                        <input
+                                        <input id="checkout-3"
                                             type="email"
                                             required
                                             value={customerEmail}

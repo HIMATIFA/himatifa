@@ -1061,7 +1061,7 @@ export default function HomeClient() {
                             <MessageSquareWarning className="size-5" />
                         </div>
                         <div>
-                            <h4 className="text-base font-bold text-white">Punya keluhan atau masukan fasilitas?</h4>
+                            <h3 className="text-base font-bold text-white">Punya keluhan atau masukan fasilitas?</h3>
                             <p className="mt-1 text-xs sm:text-sm text-slate-300 font-normal">
                                 Suara kamu sangat berharga untuk perbaikan fasilitas & layanan akademik.
                             </p>

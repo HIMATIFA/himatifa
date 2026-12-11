@@ -30,25 +30,11 @@ export const metadata: Metadata = {
     applicationName: 'Himpunan Mahasiswa Informatika UMSURA',
     icons: {
         icon: [
-            {
-                url: '/himatifabg.png',
-                sizes: '192x192',
-                type: 'image/png',
-            },
-            {
-                url: '/himatifabg.png',
-                sizes: '48x48',
-                type: 'image/png',
-            },
+            { url: '/icons/favicon-48.png', sizes: '48x48', type: 'image/png' },
+            { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
         ],
-        shortcut: '/himatifabg.png',
-        apple: [
-            {
-                url: '/himatifabg.png',
-                sizes: '180x180',
-                type: 'image/png',
-            },
-        ],
+        shortcut: '/icons/favicon-48.png',
+        apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
     },
     openGraph: {
         title: 'Himpunan Mahasiswa Informatika UMSURA — Inovasi Tanpa Batas',
@@ -59,8 +45,8 @@ export const metadata: Metadata = {
         images: [
             {
                 url: '/himatifabg.png',
-                width: 1200,
-                height: 630,
+                width: 500,
+                height: 500,
                 alt: 'Logo HIMATIFA UMSURA',
             },
         ],
@@ -68,7 +54,7 @@ export const metadata: Metadata = {
         type: 'website',
     },
     twitter: {
-        card: 'summary_large_image',
+        card: 'summary',
         title: 'Himpunan Mahasiswa Informatika UMSURA — Inovasi Tanpa Batas',
         description:
             'Website Resmi Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya.',

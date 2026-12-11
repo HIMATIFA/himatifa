@@ -461,9 +461,9 @@ export default function EventsPage() {
                                                     </span>
                                                 </div>
 
-                                                <h3 className="mt-2 text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                                                <h2 className="mt-2 text-base sm:text-lg font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
                                                     {event.title}
-                                                </h3>
+                                                </h2>
 
                                                 {event.description && (
                                                     <p className="mt-1 text-xs font-medium leading-relaxed text-slate-500 max-w-2xl line-clamp-2">
@@ -661,10 +661,10 @@ export default function EventsPage() {
 
                                     <form onSubmit={handleRegisterSubmit} className="mt-4 flex flex-col gap-3.5">
                                         <div>
-                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                            <label htmlFor="daftar-acara-1" className="mb-1 block text-xs font-semibold text-slate-700">
                                                 Nama Lengkap <span className="text-red-500">*</span>
                                             </label>
-                                            <input
+                                            <input id="daftar-acara-1"
                                                 type="text"
                                                 name="fullName"
                                                 required
@@ -677,10 +677,10 @@ export default function EventsPage() {
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                            <label htmlFor="daftar-acara-2" className="mb-1 block text-xs font-semibold text-slate-700">
                                                 NIM <span className="text-red-500">*</span>
                                             </label>
-                                            <input
+                                            <input id="daftar-acara-2"
                                                 type="text"
                                                 name="nim"
                                                 required
@@ -695,10 +695,10 @@ export default function EventsPage() {
                                         </div>
 
                                         <div>
-                                            <label className="mb-1 block text-xs font-semibold text-slate-700">
+                                            <label htmlFor="daftar-acara-3" className="mb-1 block text-xs font-semibold text-slate-700">
                                                 Nomor WhatsApp <span className="text-red-500">*</span>
                                             </label>
-                                            <input
+                                            <input id="daftar-acara-3"
                                                 type="tel"
                                                 name="whatsapp"
                                                 required

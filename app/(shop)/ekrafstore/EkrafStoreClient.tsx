@@ -399,6 +399,8 @@ export default function EkrafStoreClient() {
 
                     <div className="flex items-center gap-1.5 sm:gap-2">
                         <button
+                            type="button"
+                            aria-label="Buka chat CS Ekraf"
                             onClick={() => setIsCsOpen(true)}
                             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 sm:px-3 sm:py-2 text-xs font-semibold text-slate-700 shadow-2xs transition hover:border-blue-300 hover:text-blue-600 active:scale-95 cursor-pointer"
                         >
@@ -409,6 +411,7 @@ export default function EkrafStoreClient() {
 
                         <Link
                             href="/ekrafstore/cart"
+                            aria-label={`Keranjang (${cartCount} item)`}
                             className="group flex items-center gap-1.5 sm:gap-2 rounded-xl bg-blue-600 px-3 py-1.5 sm:px-4 sm:py-2 text-xs font-semibold text-white shadow-xs transition-all hover:bg-blue-500 active:scale-[0.98]"
                         >
                             <ShoppingCart className="size-4" />
@@ -575,7 +578,7 @@ export default function EkrafStoreClient() {
                 ) : filteredProducts.length === 0 ? (
                     <div className="rounded-2xl border border-dashed border-slate-300 bg-white/70 p-10 text-center">
                         <ShoppingBag className="size-10 text-slate-300 mx-auto mb-3" />
-                        <h3 className="text-sm font-bold text-slate-800">Produk Tidak Ditemukan</h3>
+                        <h2 className="text-sm font-bold text-slate-800">Produk Tidak Ditemukan</h2>
                         <p className="mt-1 text-xs text-slate-500">
                             Tidak ada produk yang cocok dengan pencarian &quot;{searchQuery}&quot;.
                         </p>
@@ -615,9 +618,9 @@ export default function EkrafStoreClient() {
                                             </span>
                                         </div>
 
-                                        <h3 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
+                                        <h2 className="text-base font-bold text-slate-900 group-hover:text-blue-600 transition-colors">
                                             {product.title}
-                                        </h3>
+                                        </h2>
                                         <p className="text-[11px] text-slate-400 font-medium mt-0.5">
                                             Tersedia {product.variants.length} opsi paket
                                         </p>
@@ -725,7 +728,7 @@ export default function EkrafStoreClient() {
                                         <div className="grid size-10 place-items-center rounded-xl bg-white text-blue-600 border border-slate-200 mb-3">
                                             <Icon className="size-5" />
                                         </div>
-                                        <h4 className="text-sm font-bold text-slate-900">{srv.title}</h4>
+                                        <h3 className="text-sm font-bold text-slate-900">{srv.title}</h3>
                                         <p className="mt-1.5 text-xs text-slate-500 leading-relaxed font-normal">
                                             {srv.desc}
                                         </p>
@@ -869,10 +872,12 @@ export default function EkrafStoreClient() {
                                     value={inputMessage}
                                     onChange={(e) => setInputMessage(e.target.value)}
                                     placeholder="Ketik pertanyaan Anda..."
+                                    aria-label="Pertanyaan untuk CS Ekraf"
                                     className="flex-1 rounded-xl border border-slate-200 bg-slate-50 py-2 px-3 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-1 focus:ring-blue-600"
                                 />
                                 <button
                                     type="submit"
+                                    aria-label="Kirim pertanyaan"
                                     disabled={!inputMessage.trim()}
                                     className="grid size-8.5 shrink-0 place-items-center rounded-xl bg-blue-600 text-white shadow-2xs transition hover:bg-blue-500 disabled:opacity-40 cursor-pointer"
                                 >

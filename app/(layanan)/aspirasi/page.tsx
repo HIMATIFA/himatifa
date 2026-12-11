@@ -418,10 +418,10 @@ export default function AspirasiPage() {
                                     )}
 
                                     <div>
-                                        <label className="mb-2 block text-xs font-bold text-slate-800">
+                                        <label id="aspirasi-jenis-label" className="mb-2 block text-xs font-bold text-slate-800">
                                             1. Pilih Jenis Masukan
                                         </label>
-                                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                                        <div role="group" aria-labelledby="aspirasi-jenis-label" className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                                             {sentimentOptions.map((opt) => {
                                                 const Icon = opt.icon
                                                 const isSelected = selectedSentiment === opt.id
@@ -429,6 +429,7 @@ export default function AspirasiPage() {
                                                     <button
                                                         type="button"
                                                         key={opt.id}
+                                                        aria-pressed={isSelected}
                                                         onClick={() => setSelectedSentiment(opt.id)}
                                                         className={`flex flex-col items-center gap-2 rounded-xl border p-3 text-center transition cursor-pointer ${
                                                             isSelected
@@ -472,11 +473,13 @@ export default function AspirasiPage() {
                                         <label className="relative inline-flex cursor-pointer items-center">
                                             <input
                                                 type="checkbox"
+                                                role="switch"
+                                                aria-label="Kirim sebagai Anonim"
                                                 className="sr-only peer"
                                                 checked={isAnonymous}
                                                 onChange={() => setIsAnonymous(!isAnonymous)}
                                             />
-                                            <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                                            <div aria-hidden="true" className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-blue-600/30 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
                                         </label>
                                     </div>
 
@@ -489,12 +492,12 @@ export default function AspirasiPage() {
                                                 className="grid gap-4 overflow-hidden sm:grid-cols-2 pt-1"
                                             >
                                                 <div>
-                                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                                    <label htmlFor="aspirasi-1" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                                         Nama Lengkap
                                                     </label>
                                                     <div className="relative">
                                                         <User className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                                                        <input
+                                                        <input id="aspirasi-1"
                                                             type="text"
                                                             required={!isAnonymous}
                                                             value={name}
@@ -506,12 +509,12 @@ export default function AspirasiPage() {
                                                 </div>
 
                                                 <div>
-                                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                                    <label htmlFor="aspirasi-2" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                                         NIM (Nomor Induk Mahasiswa)
                                                     </label>
                                                     <div className="relative">
                                                         <Hash className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                                                        <input
+                                                        <input id="aspirasi-2"
                                                             type="text"
                                                             required={!isAnonymous}
                                                             value={nim}
@@ -526,11 +529,12 @@ export default function AspirasiPage() {
                                     </AnimatePresence>
 
                                     <div>
-                                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="aspirasi-kategori" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                             2. Kategori Aspirasi
                                         </label>
                                         <div className="relative">
                                             <select
+                                                id="aspirasi-kategori"
                                                 value={category}
                                                 onChange={(e) => setCategory(e.target.value)}
                                                 className="w-full appearance-none rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-4 pr-10 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10 cursor-pointer"
@@ -546,7 +550,7 @@ export default function AspirasiPage() {
 
                                     <div>
                                         <div className="flex items-center justify-between mb-1.5">
-                                            <label className="text-xs font-semibold text-slate-700">
+                                            <label htmlFor="aspirasi-3" className="text-xs font-semibold text-slate-700">
                                                 3. Rincian Masukan & Rekomendasi Solusi
                                             </label>
                                             <span
@@ -557,7 +561,7 @@ export default function AspirasiPage() {
                                                 {message.length} / 500 karakter {message.length < 15 && '(min. 15)'}
                                             </span>
                                         </div>
-                                        <textarea
+                                        <textarea id="aspirasi-3"
                                             required
                                             rows={5}
                                             maxLength={500}
@@ -631,9 +635,9 @@ export default function AspirasiPage() {
                 >
                     <div className="flex items-center justify-between mb-4">
                         <div>
-                            <h3 className="text-lg font-bold text-slate-900">
+                            <h2 className="text-lg font-bold text-slate-900">
                                 Transparansi Advokasi & Aspirasi Selesai
-                            </h3>
+                            </h2>
                             <p className="text-xs text-slate-500">
                                 Catatan aspirasi mahasiswa yang telah ditindaklanjuti secara nyata bersama pimpinan prodi dan fakultas.
                             </p>
@@ -662,9 +666,9 @@ export default function AspirasiPage() {
                                                 {item.status}
                                             </span>
                                         </div>
-                                        <h4 className="text-xs font-bold text-slate-800 leading-snug">
+                                        <h3 className="text-xs font-bold text-slate-800 leading-snug">
                                             {item.admin_title || item.message}
-                                        </h4>
+                                        </h3>
                                         <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
                                             {item.admin_response}
                                         </p>

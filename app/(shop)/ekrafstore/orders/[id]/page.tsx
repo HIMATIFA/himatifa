@@ -309,12 +309,12 @@ export default function OrderDetailPage() {
                 Bukti disimpan privat dan hanya dapat dilihat Admin Ekraf untuk verifikasi.
             </p>
 
-            <label
+            <label htmlFor="pesanan-1"
                 className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-4 text-center transition ${
                     token && !isUploading ? 'cursor-pointer hover:border-blue-500' : 'cursor-not-allowed opacity-60'
                 }`}
             >
-                <input
+                <input id="pesanan-1"
                     type="file"
                     accept={PROOF_ACCEPT}
                     onChange={handleFileUpload}

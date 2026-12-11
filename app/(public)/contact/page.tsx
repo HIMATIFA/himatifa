@@ -166,7 +166,7 @@ export default function ContactPage() {
                                         <span className="text-[10px] font-extrabold uppercase tracking-wider text-blue-400">
                                             Lokasi Sekretariat
                                         </span>
-                                        <h3 className="text-base font-bold text-white">Kantor HIMATIFA</h3>
+                                        <h2 className="text-base font-bold text-white">Kantor HIMATIFA</h2>
                                     </div>
                                 </div>
 
@@ -197,9 +197,9 @@ export default function ContactPage() {
                                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                                         Email Resmi Organisasi
                                     </span>
-                                    <h4 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
+                                    <h3 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 truncate group-hover:text-blue-600 transition-colors">
                                         {profile.email}
-                                    </h4>
+                                    </h3>
                                     <p className="mt-0.5 text-[11px] text-slate-500 font-medium">
                                         Surat resmi, undangan, & proposal kemitraan
                                     </p>
@@ -219,9 +219,9 @@ export default function ContactPage() {
                                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                                         WhatsApp Humas
                                     </span>
-                                    <h4 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-600 transition-colors">
+                                    <h3 className="mt-0.5 text-xs sm:text-sm font-bold text-slate-900 group-hover:text-emerald-600 transition-colors">
                                         {profile.phone}
-                                    </h4>
+                                    </h3>
                                     <p className="mt-0.5 text-[11px] text-slate-500 font-medium">
                                         Layanan komunikasi cepat perwakilan humas
                                     </p>
@@ -289,10 +289,10 @@ export default function ContactPage() {
                                 <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <div>
-                                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="kontak-1" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                             Nama Lengkap <span className="text-red-500">*</span>
                                         </label>
-                                        <input
+                                        <input id="kontak-1"
                                             type="text"
                                             name="name"
                                             required
@@ -304,10 +304,10 @@ export default function ContactPage() {
                                         />
                                     </div>
                                     <div>
-                                        <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                        <label htmlFor="kontak-2" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                             Instansi / Organisasi
                                         </label>
-                                        <input
+                                        <input id="kontak-2"
                                             type="text"
                                             name="institution"
                                             maxLength={160}
@@ -319,10 +319,10 @@ export default function ContactPage() {
                                 </div>
 
                                 <div>
-                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="kontak-3" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                         Alamat Email Aktif <span className="text-red-500">*</span>
                                     </label>
-                                    <input
+                                    <input id="kontak-3"
                                         type="email"
                                         name="email"
                                         required
@@ -334,16 +334,17 @@ export default function ContactPage() {
                                 </div>
 
                                 <div>
-                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                    <label id="kontak-kategori-label" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                         Kategori Kepentingan
                                     </label>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div role="group" aria-labelledby="kontak-kategori-label" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                         {inquiryCategories.map((cat) => {
                                             const active = selectedCategory === cat
                                             return (
                                                 <button
                                                     key={cat}
                                                     type="button"
+                                                    aria-pressed={active}
                                                     onClick={() => setSelectedCategory(cat)}
                                                     className={`rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all ${
                                                         active
@@ -359,10 +360,10 @@ export default function ContactPage() {
                                 </div>
 
                                 <div>
-                                    <label className="mb-1.5 block text-xs font-semibold text-slate-700">
+                                    <label htmlFor="kontak-4" className="mb-1.5 block text-xs font-semibold text-slate-700">
                                         Isi Pesan & Penjelasan Kolaborasi <span className="text-red-500">*</span>
                                     </label>
-                                    <textarea
+                                    <textarea id="kontak-4"
                                         name="message"
                                         required
                                         minLength={10}
