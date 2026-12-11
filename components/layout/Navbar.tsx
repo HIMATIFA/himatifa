@@ -52,7 +52,7 @@ export function Navbar() {
                         className="group flex items-center gap-3 transition-transform duration-300 hover:scale-[1.02]"
                     >
                         <Image
-                            src="/himatifabg.png"
+                            src="/img/logo-badge.webp"
                             alt="Logo HIMATIFA UMSURA"
                             width={38}
                             height={38}
@@ -140,7 +140,7 @@ export function Navbar() {
                                 <div className="flex items-center justify-between pb-6 border-b border-slate-800">
                                     <div className="flex items-center gap-2.5">
                                         <Image
-                                            src="/himatifabg.png"
+                                            src="/img/logo-badge.webp"
                                             alt="Logo HIMATIFA"
                                             width={32}
                                             height={32}

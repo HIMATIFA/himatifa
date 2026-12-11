@@ -21,6 +21,7 @@ import {
     Link2,
     Upload
 } from 'lucide-react'
+import { compressImage } from '@/lib/media/compress-image'
 
 const defaultAvatar = '/default.jpeg'
 
@@ -276,12 +277,14 @@ export default function AdminBPHPage() {
             : defaultAvatar
 
         if (uploadMode === 'file' && selectedFile) {
-            const fileExt = selectedFile.name.split('.').pop() || 'jpg'
-            const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`
+            // Foto diperkecil (maks 800px, WebP) sebelum diunggah; nama berkas unik
+            // sehingga aman di-cache lama oleh browser/CDN.
+            const { blob, ext, type } = await compressImage(selectedFile)
+            const fileName = `${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`
 
             const { error: uploadError } = await supabase.storage
                 .from('pengurus')
-                .upload(fileName, selectedFile, { upsert: true })
+                .upload(fileName, blob, { contentType: type, cacheControl: '31536000', upsert: false })
 
             if (uploadError) {
                 setFormError(`Gagal mengunggah foto: ${uploadError.message}`)
