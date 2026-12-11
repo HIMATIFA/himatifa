@@ -163,3 +163,24 @@ describe('mergeMaintenanceSettings', () => {
         expect(isPathInMaintenance('/ekrafstore-x', merged)).toBe(false)
     })
 })
+
+describe('kontak & rekening Ekraf di profil situs', () => {
+    it('nilai bawaan lolos skema dan nomor rekening dinormalisasi', () => {
+        expect(siteProfileSchema.safeParse(DEFAULT_SITE_PROFILE).success).toBe(true)
+        const parsed = siteProfileSchema.safeParse({ ...DEFAULT_SITE_PROFILE, ekrafAccountNumber: '0877-6272 8979' })
+        expect(parsed.success && parsed.data.ekrafAccountNumber).toBe('087762728979')
+    })
+
+    it('menolak nomor rekening berisi huruf atau WhatsApp tidak valid', () => {
+        expect(siteProfileSchema.safeParse({ ...DEFAULT_SITE_PROFILE, ekrafAccountNumber: '0877abc' }).success).toBe(false)
+        expect(siteProfileSchema.safeParse({ ...DEFAULT_SITE_PROFILE, ekrafPhone: 'javascript:alert(1)' }).success).toBe(false)
+    })
+
+    it('nilai tersimpan yang tidak valid diganti bawaan, yang valid dipakai', () => {
+        const merged = mergeSiteProfile({ ekrafPhone: '0812-3456-7890', ekrafAccountNumber: 'x', ekrafAccountHolder: '' })
+        expect(merged.ekrafPhone).toBe('0812-3456-7890')
+        expect(phoneDigits(merged.ekrafPhone)).toBe('6281234567890')
+        expect(merged.ekrafAccountNumber).toBe(DEFAULT_SITE_PROFILE.ekrafAccountNumber)
+        expect(merged.ekrafAccountHolder).toBe(DEFAULT_SITE_PROFILE.ekrafAccountHolder)
+    })
+})

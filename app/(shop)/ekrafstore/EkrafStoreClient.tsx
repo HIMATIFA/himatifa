@@ -44,6 +44,8 @@ import {
     storeItemVariant,
     ProductVariant
 } from './data'
+import { useSiteProfile } from '@/lib/content/use-site-profile'
+import { phoneDigits } from '@/lib/content/site-profile'
 
 interface DbEkrafProduct {
     id: string
@@ -95,7 +97,7 @@ const csFaqPresets = [
     },
     {
         q: 'Metode pembayaran apa saja yang didukung?',
-        a: 'Mendukung SeaBank (087762728979), DANA (087762728979), QRIS instan, serta Transfer Bank dengan batas bayar 24 jam.'
+        a: 'Mendukung SeaBank, DANA, QRIS instan, serta Transfer Bank dengan batas bayar 24 jam.'
     },
     {
         q: 'Kapan PDH & Lanyard siap diambil?',
@@ -118,6 +120,9 @@ const resolveBrandAndIcon = (name: string, category: string): { brandTitle: stri
 }
 
 export default function EkrafStoreClient() {
+    // WhatsApp admin Ekraf dari Pengaturan admin (site_settings.site_profile).
+    const { ekrafPhone } = useSiteProfile()
+    const ekrafWa = phoneDigits(ekrafPhone)
     const [isScrolled, setIsScrolled] = useState(false)
     const [selectedItem, setSelectedItem] = useState<{ category: string; variantName: string } | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
@@ -324,7 +329,7 @@ export default function EkrafStoreClient() {
             const data = await res.json()
             const replyText =
                 data.reply ||
-                'Maaf kak, pesan gagal diproses. Silakan hubungi WhatsApp kami di 0877-6272-8979.'
+                `Maaf kak, pesan gagal diproses. Silakan hubungi WhatsApp kami di ${ekrafPhone}.`
 
             setChatMessages((prev) => [
                 ...prev,
@@ -339,7 +344,7 @@ export default function EkrafStoreClient() {
                 ...prev,
                 {
                     sender: 'cs',
-                    text: 'Koneksi terputus kak. Anda bisa langsung chat Admin via WhatsApp (0877-6272-8979) untuk respon cepat.',
+                    text: `Koneksi terputus kak. Anda bisa langsung chat Admin via WhatsApp (${ekrafPhone}) untuk respon cepat.`,
                     time: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
                 }
             ])
@@ -566,7 +571,7 @@ export default function EkrafStoreClient() {
                 {!isLoadingCatalog && dbProducts.length === 0 && (
                     <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
                         Katalog live sedang tidak dapat dimuat. Harga di bawah hanya referensi — silakan pesan melalui
-                        CS/WhatsApp admin (0877-6272-8979).
+                        CS/WhatsApp admin ({ekrafPhone}).
                     </div>
                 )}
 
@@ -791,7 +796,7 @@ export default function EkrafStoreClient() {
                                 </div>
                                 <div>
                                     <h3 className="text-xs font-bold text-white leading-tight">CS Ekraf HIMATIFA</h3>
-                                    <p className="text-[10px] text-blue-100 font-medium">Online &bull; WA: 0877-6272-8979</p>
+                                    <p className="text-[10px] text-blue-100 font-medium">Online &bull; WA: {ekrafPhone}</p>
                                 </div>
                             </div>
 
@@ -888,7 +893,7 @@ export default function EkrafStoreClient() {
                             <div className="mt-2 flex items-center justify-between text-[10px] pt-1.5 border-t border-slate-100">
                                 <span className="text-slate-400">Butuh respon kilat?</span>
                                 <a
-                                    href={`https://wa.me/6287762728979?text=${encodeURIComponent(
+                                    href={`https://wa.me/${ekrafWa}?text=${encodeURIComponent(
                                         inputMessage ||
                                         'Halo Admin CS Ekraf HIMATIFA, saya ingin bertanya seputar pemesanan di Ekraf Store.'
                                     )}`}

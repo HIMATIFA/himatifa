@@ -28,6 +28,15 @@ export const siteProfileSchema = z.object({
     ),
     address: field(5, 300, 'Alamat'),
     officeHours: field(3, 120, 'Jam pelayanan'),
+    ekrafPhone: z.preprocess(
+        sanitizeText,
+        z.string().regex(/^\+?[0-9][0-9\s-]{7,20}$/, 'Nomor WhatsApp Ekraf tidak valid (contoh: 0877-6272-8979).')
+    ),
+    ekrafAccountNumber: z.preprocess(
+        (v) => sanitizeText(v).replace(/[\s-]/g, ''),
+        z.string().regex(/^[0-9]{6,20}$/, 'Nomor rekening/e-wallet hanya angka (6–20 digit).')
+    ),
+    ekrafAccountHolder: field(2, 80, 'Nama pemilik rekening'),
     social: z.object(Object.fromEntries(SOCIAL_KEYS.map((k) => [k, socialUrl])) as Record<SocialKey, typeof socialUrl>),
 })
 
@@ -36,7 +45,18 @@ export function mergeSiteProfile(stored: unknown): SiteProfile {
     if (!stored || typeof stored !== 'object') return DEFAULT_SITE_PROFILE
     const source = stored as Record<string, unknown>
     const result: SiteProfile = { ...DEFAULT_SITE_PROFILE, social: { ...DEFAULT_SITE_PROFILE.social } }
-    const textKeys = ['siteName', 'tagline', 'description', 'email', 'phone', 'address', 'officeHours'] as const
+    const textKeys = [
+        'siteName',
+        'tagline',
+        'description',
+        'email',
+        'phone',
+        'address',
+        'officeHours',
+        'ekrafPhone',
+        'ekrafAccountNumber',
+        'ekrafAccountHolder',
+    ] as const
     for (const key of textKeys) {
         const parsed = siteProfileSchema.shape[key].safeParse(source[key])
         if (parsed.success) result[key] = parsed.data as string
