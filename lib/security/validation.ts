@@ -1,13 +1,8 @@
 import { z } from '@/lib/zod'
+import { sanitizeText } from '@/lib/security/sanitize'
 
 /** Hapus karakter kontrol (kecuali baris baru & tab) dan rapikan spasi tepi. */
-export function sanitizeText(value: unknown): string {
-    if (typeof value !== 'string') return ''
-    return value
-        .normalize('NFC')
-        .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F​-‏‪-‮⁦-⁩]/g, '')
-        .trim()
-}
+export { sanitizeText }
 
 const text = (min: number, max: number, label: string) =>
     z.preprocess(

@@ -1,20 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Wrench, Home, RefreshCw, Clock, Mail, ShieldAlert } from 'lucide-react'
-import {
-    DEFAULT_MAINTENANCE_SETTINGS,
-    MAINTENANCE_EVENT_NAME,
-    MAINTENANCE_STORAGE_KEY,
-    fetchMaintenanceSettings,
-    getPublicPageMeta,
-    isPathInMaintenance,
-    readLocalMaintenanceSettings,
-    type MaintenanceSettings,
-} from '@/app/utils/maintenance'
+import { getPublicPageMeta, isPathInMaintenance, type MaintenanceSettings } from '@/lib/content/maintenance'
+import { useMaintenanceSettings } from '@/components/providers/SiteSettingsProvider'
 
 interface MaintenanceModalProps {
     previewSettings?: MaintenanceSettings
@@ -31,46 +23,12 @@ export function MaintenanceModal({
     const isPreview = Boolean(previewSettings)
     const pathname = previewPath || actualPathname || '/'
 
-    const [settings, setSettings] = useState<MaintenanceSettings>(
-        previewSettings || DEFAULT_MAINTENANCE_SETTINGS
-    )
-    const [mounted, setMounted] = useState(false)
+    // Pengaturan dibaca di server (SiteSettingsProvider) sehingga overlay sudah
+    // ada di HTML awal — konten yang sedang dipelihara tidak sempat tampil.
+    const serverSettings = useMaintenanceSettings()
+    const settings: MaintenanceSettings = previewSettings ?? serverSettings
 
-    useEffect(() => {
-        if (previewSettings) {
-            setSettings(previewSettings)
-            setMounted(true)
-            return
-        }
-
-        setSettings(readLocalMaintenanceSettings())
-        setMounted(true)
-
-        fetchMaintenanceSettings().then((remote) => {
-            setSettings(remote)
-        })
-
-        const handleCustomUpdate = (e: Event) => {
-            const detail = (e as CustomEvent<MaintenanceSettings>).detail
-            if (detail) setSettings(detail)
-        }
-
-        const handleStorage = (e: StorageEvent) => {
-            if (e.key === MAINTENANCE_STORAGE_KEY) {
-                setSettings(readLocalMaintenanceSettings())
-            }
-        }
-
-        window.addEventListener(MAINTENANCE_EVENT_NAME, handleCustomUpdate)
-        window.addEventListener('storage', handleStorage)
-
-        return () => {
-            window.removeEventListener(MAINTENANCE_EVENT_NAME, handleCustomUpdate)
-            window.removeEventListener('storage', handleStorage)
-        }
-    }, [previewSettings])
-
-    const isMaintenanceActive = mounted && (isPreview || isPathInMaintenance(pathname, settings))
+    const isMaintenanceActive = isPreview || isPathInMaintenance(pathname, settings)
 
     useEffect(() => {
         if (!isMaintenanceActive || isPreview) return
@@ -85,7 +43,8 @@ export function MaintenanceModal({
     const canGoHome = pathname !== '/' && !settings.globalMaintenance && !settings.maintenancePages['/']
 
     return (
-        <AnimatePresence>
+        // Bukan pratinjau: tampil langsung tanpa animasi awal agar overlay sudah terlihat di HTML server.
+        <AnimatePresence initial={isPreview}>
             {isMaintenanceActive && (
                 <motion.div
                     initial={{ opacity: 0 }}

@@ -5,9 +5,11 @@ import {
     detectDevice,
     INTERNAL_REFERRER,
     normalizeTrackedPath,
-    pageViewPayloadSchema,
 } from '@/lib/analytics/page-view'
-import { DEFAULT_SITE_PROFILE, mergeSiteProfile, phoneDigits, siteProfileSchema } from '@/lib/content/site-profile'
+import { pageViewPayloadSchema } from '@/lib/analytics/page-view-schema'
+import { DEFAULT_MAINTENANCE_SETTINGS, isPathInMaintenance, mergeMaintenanceSettings } from '@/lib/content/maintenance'
+import { DEFAULT_SITE_PROFILE, phoneDigits } from '@/lib/content/site-profile'
+import { mergeSiteProfile, siteProfileSchema } from '@/lib/content/site-profile-schema'
 import { slugifyCategory, withCurrentOption } from '@/lib/content/categories'
 import { eventRegistrationSchema } from '@/lib/security/validation'
 
@@ -133,5 +135,31 @@ describe('eventRegistrationSchema', () => {
     it('wajib persetujuan data & honeypot kosong', () => {
         expect(eventRegistrationSchema.safeParse({ ...base, consent: null }).success).toBe(false)
         expect(eventRegistrationSchema.safeParse({ ...base, website: 'http://spam' }).success).toBe(false)
+    })
+})
+
+describe('mergeMaintenanceSettings', () => {
+    it('memakai bawaan untuk nilai kosong/tidak valid', () => {
+        expect(mergeMaintenanceSettings(null)).toEqual(DEFAULT_MAINTENANCE_SETTINGS)
+        expect(mergeMaintenanceSettings('x')).toEqual(DEFAULT_MAINTENANCE_SETTINGS)
+        const merged = mergeMaintenanceSettings({ globalMaintenance: 'ya', maintenanceMessage: '   ', estimatedFinish: 5 })
+        expect(merged.globalMaintenance).toBe(false)
+        expect(merged.maintenanceMessage).toBe(DEFAULT_MAINTENANCE_SETTINGS.maintenanceMessage)
+        expect(merged.estimatedFinish).toBe('')
+    })
+
+    it('hanya menerima halaman berawalan / dengan nilai true', () => {
+        const merged = mergeMaintenanceSettings({
+            maintenancePages: { '/news': true, '/events': false, 'javascript:x': true, '/about': 'true' },
+        })
+        expect(merged.maintenancePages).toEqual({ '/news': true })
+        expect(isPathInMaintenance('/news', merged)).toBe(true)
+        expect(isPathInMaintenance('/events', merged)).toBe(false)
+    })
+
+    it('ekrafstore berlaku untuk seluruh sub-halaman', () => {
+        const merged = mergeMaintenanceSettings({ maintenancePages: { '/ekrafstore': true } })
+        expect(isPathInMaintenance('/ekrafstore/checkout', merged)).toBe(true)
+        expect(isPathInMaintenance('/ekrafstore-x', merged)).toBe(false)
     })
 })
