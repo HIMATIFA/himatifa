@@ -10,6 +10,14 @@ updates:
     groups:
       minor-dan-patch:
         update-types: [minor, patch]
+    ignore:
+      # @types/node mengikuti runtime yang didukung (engines: Node 22/24), bukan rilis Node terbaru.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # framer-motion mengatur seluruh animasi UI: versi major dievaluasi manual
+      # (uji visual) agar desain tidak berubah tanpa disengaja.
+      - dependency-name: framer-motion
+        update-types: ['version-update:semver-major']
 
   # GitHub Actions yang di-pin ke SHA: Dependabot memperbarui SHA + komentar versinya.
   - package-ecosystem: github-actions
