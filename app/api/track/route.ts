@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
-import { categorizePath, normalizeTrackedPath, pageViewPayloadSchema } from '@/lib/analytics/page-view'
+import { categorizePath, normalizeTrackedPath } from '@/lib/analytics/page-view'
+import { pageViewPayloadSchema } from '@/lib/analytics/page-view-schema'
 import { consumeRateLimit, RATE_LIMITS } from '@/lib/security/rate-limit'
 import { getClientIp, hashIdentifier, isSameOriginRequest } from '@/lib/security/request'
 import { sanitizeText } from '@/lib/security/validation'

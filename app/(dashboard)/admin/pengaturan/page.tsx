@@ -14,13 +14,9 @@ import {
     type MaintenanceSettings,
 } from '@/app/utils/maintenance'
 import { MaintenanceModal } from '@/components/layout/MaintenanceModal'
-import {
-    DEFAULT_SITE_FEATURES,
-    DEFAULT_SITE_PROFILE,
-    mergeSiteProfile,
-    siteProfileSchema,
-    type SiteProfile,
-} from '@/lib/content/site-profile'
+import { DEFAULT_SITE_FEATURES, DEFAULT_SITE_PROFILE, type SiteProfile } from '@/lib/content/site-profile'
+import { mergeSiteProfile, siteProfileSchema } from '@/lib/content/site-profile-schema'
+import { refreshPublicSiteSettingsAction } from '@/app/actions/site-settings'
 import { firstIssueMessage } from '@/lib/security/validation'
 import {
     Save,
@@ -143,7 +139,7 @@ export default function AdminPengaturanPage() {
             { onConflict: 'key' }
         )
 
-        // 2. Status maintenance (juga disimpan lokal sebagai cadangan).
+        // 2. Status maintenance.
         const syncedSettings: MaintenanceSettings = {
             ...maintenanceSettings,
             globalMaintenance: systemSettings.maintenanceMode || maintenanceSettings.globalMaintenance,
@@ -154,11 +150,14 @@ export default function AdminPengaturanPage() {
         if (settingsError || !syncedToSupabase) {
             const message = settingsError
                 ? friendlyDbError(settingsError, 'Pengaturan gagal disimpan ke database. Periksa koneksi & hak akses admin.')
-                : 'Status maintenance gagal disinkronkan ke database (hanya tersimpan di browser ini). Coba simpan ulang.'
+                : 'Status maintenance gagal disimpan ke database. Periksa koneksi & hak akses admin, lalu coba simpan ulang.'
             setSaveError(message)
             showCrudToast(message, 'error')
             return
         }
+
+        // Kedaluwarsakan cache pengaturan publik di server agar perubahan langsung tampil.
+        await refreshPublicSiteSettingsAction().catch(() => ({ ok: false }))
 
         const { social, ...general } = parsedProfile.data
         setGeneralSettings(general)

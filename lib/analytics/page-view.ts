@@ -1,4 +1,4 @@
-import { z } from '@/lib/zod'
+/** Helper analitik tanpa dependensi validasi (aman untuk bundle browser). Skema payload: page-view-schema.ts. */
 
 /** Halaman yang TIDAK dicatat: area staf, login, API, dan data pribadi. */
 const EXCLUDED_PREFIXES = ['/admin', '/adminekraf', '/bendum', '/sekum', '/login', '/api', '/auth']
@@ -85,24 +85,3 @@ export function detectDevice(userAgent: string, viewportWidth: number): Device {
     if (viewportWidth > 0 && viewportWidth < 768) return 'Mobile'
     return 'Desktop / PC'
 }
-
-const uuid = z.uuid()
-
-export const pageViewPayloadSchema = z.discriminatedUnion('type', [
-    z.object({
-        type: z.literal('view'),
-        path: z.string().max(400),
-        title: z.string().max(400).optional(),
-        referrer: z.string().max(120).nullable().optional(),
-        device: z.enum(DEVICES),
-        visitorId: uuid,
-        sessionId: uuid,
-    }),
-    z.object({
-        type: z.literal('duration'),
-        viewId: uuid,
-        visitorId: uuid,
-        seconds: z.number().int().min(0).max(24 * 60 * 60),
-    }),
-])
-export type PageViewPayload = z.infer<typeof pageViewPayloadSchema>

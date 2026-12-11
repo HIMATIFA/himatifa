@@ -28,6 +28,7 @@ import {
     Loader2,
     AlertCircle
 } from 'lucide-react'
+import { useSiteFeatures } from '@/lib/content/use-site-profile'
 
 interface AgendaPublik {
     id: string
@@ -131,7 +132,7 @@ export default function EventsPage() {
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [registerError, setRegisterError] = useState<string | null>(null)
     const [summaries, setSummaries] = useState<Record<string, RegistrationSummary>>({})
-    const [registrationEnabled, setRegistrationEnabled] = useState(true)
+    const registrationEnabled = useSiteFeatures().allowEventRegistration
     const [categoryOptions, setCategoryOptions] = useState<string[]>(DEFAULT_CATEGORY_NAMES.Agenda)
 
     const { scrollYProgress } = useScroll()
@@ -170,10 +171,7 @@ export default function EventsPage() {
         }
 
         const fetchRegistrationInfo = async () => {
-            const [summaryRes, featuresRes] = await Promise.all([
-                supabase.rpc('get_agenda_registration_summary'),
-                supabase.from('site_settings').select('value').eq('key', 'site_features').maybeSingle(),
-            ])
+            const summaryRes = await supabase.rpc('get_agenda_registration_summary')
             if (!summaryRes.error && summaryRes.data) {
                 const map: Record<string, RegistrationSummary> = {}
                 for (const row of summaryRes.data as { agenda_id: string; registered: number; quota: number | null }[]) {
@@ -181,8 +179,6 @@ export default function EventsPage() {
                 }
                 setSummaries(map)
             }
-            const features = featuresRes.data?.value as { allowEventRegistration?: boolean } | undefined
-            setRegistrationEnabled(features?.allowEventRegistration !== false)
         }
 
         fetchEvents()

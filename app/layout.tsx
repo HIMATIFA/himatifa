@@ -4,6 +4,8 @@ import { headers } from 'next/headers'
 import { Plus_Jakarta_Sans, Geist_Mono } from 'next/font/google'
 import { PageViewTracker } from '@/components/analytics/PageViewTracker'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { SiteSettingsProvider } from '@/components/providers/SiteSettingsProvider'
+import { getPublicSiteSettings } from '@/lib/content/site-settings.server'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -90,6 +92,9 @@ export default async function RootLayout({
     // Membaca nonce CSP dari proxy.ts. Ini juga membuat semua halaman dirender
     // dinamis (wajib untuk CSP berbasis nonce: tiap respons punya nonce unik).
     const nonce = (await headers()).get('x-nonce') ?? undefined
+    // Pengaturan publik (kontak, fitur, maintenance) dibaca di server & dicache:
+    // tanpa permintaan tambahan dari browser dan tanpa kedipan nilai bawaan.
+    const siteSettings = await getPublicSiteSettings()
 
     const websiteSchema = {
         '@context': 'https://schema.org',
@@ -105,7 +110,7 @@ export default async function RootLayout({
             <JsonLd data={websiteSchema} nonce={nonce} />
         </head>
         <body className={`${jakarta.className} font-sans antialiased`}>
-        {children}
+        <SiteSettingsProvider value={siteSettings}>{children}</SiteSettingsProvider>
         <PageViewTracker />
         {process.env.NODE_ENV === 'production' && <Analytics />}
         </body>
