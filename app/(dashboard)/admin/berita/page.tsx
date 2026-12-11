@@ -21,6 +21,7 @@ import {
     Loader2,
     Link2
 } from 'lucide-react'
+import { isKompasianaUrl } from '@/lib/content/berita-shared'
 
 export interface BeritaItem {
     id: string
@@ -436,7 +437,7 @@ export default function AdminBeritaPage() {
                             filteredArticles.map((item) => {
                                 const isSelected = selectedItems.includes(item.id)
                                 const statusLabel = item.status || 'Published'
-                                const isKompasiana = item.link?.toLowerCase().includes('kompasiana.com')
+                                const isKompasiana = isKompasianaUrl(item.link ?? null)
 
                                 return (
                                     <tr

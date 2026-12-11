@@ -22,6 +22,7 @@ import {
     Upload
 } from 'lucide-react'
 import { compressImage } from '@/lib/media/compress-image'
+import { safeImageSrc } from '@/lib/content/berita-shared'
 
 const defaultAvatar = '/default.jpeg'
 
@@ -382,10 +383,12 @@ export default function AdminBPHPage() {
         downloadCsv(`pengurus-himatifa-${todayStamp()}.csv`, [headers, ...rows])
     }
 
+    // Pratinjau hanya dari blob: (berkas lokal) atau sumber gambar yang lolos validasi
+    // (path lokal / http(s)); selain itu memakai avatar bawaan.
     const modalPreviewImage =
-        uploadMode === 'file' && previewFileUrl
+        uploadMode === 'file' && previewFileUrl?.startsWith('blob:')
             ? previewFileUrl
-            : normalizeImageUrl(formData.image)
+            : safeImageSrc(normalizeImageUrl(formData.image)) ?? defaultAvatar
 
     return (
         <div className="space-y-6">
