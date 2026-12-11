@@ -9,7 +9,7 @@ import { BASE, connect, dbq, sleep } from './lib.mjs'
 const PASSWORD = 'Uji-Rahasia-2026!'
 const TOTP = '123456'
 const t = await connect()
-const { check, problems, go, pathname, bodyText, hasText, fill, fillByLabel, clickText, click, submitFormOf, waitUntil, shot, clearCookies, send, call } = t
+const { check, problems, go, pathname, bodyText, hasText, fill, fillByLabel, clickText, click, submitFormOf, waitUntil, shot, clearCookies, send, call, evaluate } = t
 
 async function login(email, password = PASSWORD, next) {
   await clearCookies()
@@ -93,7 +93,7 @@ const PAGES = [
   ['/admin/audit', 'Audit'], ['/admin/berita', 'Berita'], ['/admin/bph', 'BPH'], ['/admin/kategori', 'Kategori'],
   ['/admin/media', 'Media'], ['/admin/pengaturan', 'Pengaturan'], ['/admin/pesan', 'Pesan'], ['/adminekraf', 'Ekraf'],
   ['/bendum/kas', 'Kas'], ['/bendum/lpj', 'LPJ'], ['/sekum/lpj', 'LPJ'], ['/sekum/notulensi', 'Notulensi'],
-  ['/sekum/presensi', 'Presensi'], ['/sekum/surat', 'Surat'],
+  ['/sekum/presensi', 'Presensi'], ['/sekum/surat', 'Surat'], ['/medkom/sosial', 'Media Sosial'],
 ]
 const REDIRECTS = { '/bendum/lpj': '/sekum/lpj' } // LPJ bendahara memakai modul LPJ sekretariat
 for (const [p] of PAGES) {
@@ -298,6 +298,74 @@ await go('/admin/analytics')
 check('Analitik: total kunjungan dari DB tampil', views[0]?.n > 0 && await waitUntil(function (n) { return document.body.innerText.includes(String(n)) }, 10000, views[0]?.n), JSON.stringify(views))
 await shot('dash-admin-analytics')
 check('Admin: logout', await logout())
+
+// ---------------------------------------------------------------- 13b. MEDKOMINFO: staf menulis → Kadep menyetujui
+const MEDKOM_ID = 'a0000000-0000-4000-8000-000000000007'
+const STAF_ID = 'a0000000-0000-4000-8000-000000000008'
+const REVIEW_TITLE = 'Liputan E2E: Naskah Staf Medkominfo'
+from = t.events.length
+await login('stafmedkom@himatifa.test')
+check('Staf Medkom: login → /admin/berita', await waitPath('/admin/berita'), await pathname())
+check('Staf Medkom: menu aspirasi & pengaturan tidak tampil', !(await hasText('Aspirasi Masuk')) && !(await hasText('Pengaturan Web')))
+for (const p of ['/admin/aspirasi', '/admin/pesan', '/medkom/sosial', '/admin/pengaturan', '/bendum/kas']) {
+  await go(p)
+  check(`Staf Medkom: ${p} ditolak → /admin/berita`, (await pathname()).startsWith('/admin/berita'), await pathname())
+}
+await clickText('Tulis / Impor Berita')
+await sleep(400)
+const stafOptions = await evaluate(`[...document.querySelectorAll('form select option')].map(o => o.value)`)
+check('Staf Medkom: opsi Published tidak tersedia', Array.isArray(stafOptions) && stafOptions.includes('Review') && !stafOptions.includes('Published'), JSON.stringify(stafOptions))
+await fill('input[placeholder^="Contoh: HIMATIFA Sukses Gelar"]', REVIEW_TITLE)
+await fillByLabel('Status Publikasi', 'Review')
+await fill('textarea[placeholder^="Tuliskan paragraf pembuka"]', 'Naskah staf menunggu persetujuan Kepala Departemen.')
+await submitFormOf('input[placeholder^="Contoh: HIMATIFA Sukses Gelar"]')
+await sleep(1500)
+const naskah = await dbq(`select b.id, b.status, b.slug, a.actor_id from public.berita b
+  left join public.audit_log a on a.table_name = 'berita' and a.action = 'INSERT' and a.record_id = b.id::text
+  where b.title = $1`, [REVIEW_TITLE])
+check('Staf Medkom: naskah tersimpan berstatus Review atas nama staf', naskah[0]?.status === 'Review' && naskah[0]?.actor_id === STAF_ID, JSON.stringify(naskah))
+await go('/news')
+check('Staf Medkom: naskah Review belum tampil di /news', !(await hasText(REVIEW_TITLE)))
+noErrors(from, 'Staf Medkom')
+await go('/admin/berita')
+check('Staf Medkom: logout', await logout())
+
+from = t.events.length
+await login('medkom@himatifa.test')
+check('Kadep Medkom: login → /admin/berita', await waitPath('/admin/berita'), await pathname())
+for (const p of ['/admin/pengaturan', '/admin/bph', '/admin/audit', '/bendum/kas', '/admin']) {
+  await go(p)
+  check(`Kadep Medkom: ${p} ditolak → /admin/berita`, (await pathname()).startsWith('/admin/berita'), await pathname())
+}
+for (const p of ['/admin/aspirasi', '/admin/pesan', '/admin/agenda', '/admin/analytics', '/admin/kategori', '/admin/media']) {
+  const f = await go(p)
+  await sleep(500)
+  check(`Kadep Medkom: ${p} terbuka tanpa error`, (await pathname()).startsWith(p) && problems(f).length === 0, `${await pathname()} ${problems(f).join(' | ')}`)
+}
+await go('/admin/berita')
+await clickText('Menunggu Review')
+await sleep(400)
+await click(`button[aria-label="Setujui & terbitkan ${REVIEW_TITLE}"]`)
+await sleep(1500)
+const approved = await dbq(`select b.status, a.actor_id from public.berita b
+  left join public.audit_log a on a.table_name = 'berita' and a.action = 'UPDATE' and a.record_id = b.id::text
+  where b.title = $1 order by a.occurred_at desc limit 1`, [REVIEW_TITLE])
+check('Kadep Medkom: menyetujui naskah → Published (audit atas nama Kadep)', approved[0]?.status === 'Published' && approved[0]?.actor_id === MEDKOM_ID, JSON.stringify(approved))
+await go('/news')
+check('Kadep Medkom: naskah yang disetujui tampil di /news', await hasText(REVIEW_TITLE))
+
+const NEW_IG = 'https://www.instagram.com/himatifa.e2e'
+await go('/medkom/sosial')
+await fill('#social-instagram', NEW_IG)
+await submitFormOf('#social-instagram')
+await sleep(1500)
+const social = await dbq(`select value->'social'->>'instagram' as ig, value->>'email' as email from public.site_settings where key = 'site_profile'`)
+check('Kadep Medkom: tautan Instagram tersimpan, profil lain utuh', social[0]?.ig === NEW_IG && !!social[0]?.email, JSON.stringify(social))
+await go('/contact')
+check('Kadep Medkom: tautan Instagram baru tampil di halaman publik', await call(function (h) { return [...document.querySelectorAll('a')].some((a) => a.href === h) }, NEW_IG))
+noErrors(from, 'Kadep Medkom')
+await go('/admin/berita')
+check('Kadep Medkom: logout', await logout())
 
 // ---------------------------------------------------------------- 14. MFA: tantangan TOTP + kebijakan wajib MFA
 from = t.events.length

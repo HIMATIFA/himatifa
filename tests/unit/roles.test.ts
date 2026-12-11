@@ -6,6 +6,8 @@ describe('normalizeRole', () => {
         expect(normalizeRole('admin')).toBe('admin')
         expect(normalizeRole('ekraf')).toBe('adminekraf')
         expect(normalizeRole('bendum')).toBe('bendum')
+        expect(normalizeRole('medkom')).toBe('medkom')
+        expect(normalizeRole('medkom_staf')).toBe('medkom_staf')
     })
 
     it('menolak role tidak dikenal (case-sensitive, bukan string)', () => {
@@ -33,6 +35,36 @@ describe('matriks akses route', () => {
         ['adminekraf', '/adminekraf', true],
         ['adminekraf', '/admin', false],
         ['adminekraf', '/sekum/lpj', false],
+        ['adminekraf', '/medkom/sosial', false],
+        // MEDKOMINFO — Kepala Departemen
+        ['medkom', '/admin/berita', true],
+        ['medkom', '/admin/agenda', true],
+        ['medkom', '/admin/kategori', true],
+        ['medkom', '/admin/media', true],
+        ['medkom', '/admin/aspirasi', true],
+        ['medkom', '/admin/pesan', true],
+        ['medkom', '/admin/analytics', true],
+        ['medkom', '/medkom/sosial', true],
+        ['medkom', '/admin', false],
+        ['medkom', '/admin/bph', false],
+        ['medkom', '/admin/pengaturan', false],
+        ['medkom', '/admin/audit', false],
+        ['medkom', '/admin/beritaku', false],
+        ['medkom', '/bendum/kas', false],
+        ['medkom', '/sekum/surat', false],
+        ['medkom', '/adminekraf', false],
+        // MEDKOMINFO — staf
+        ['medkom_staf', '/admin/berita', true],
+        ['medkom_staf', '/admin/media', true],
+        ['medkom_staf', '/medkom/kalender', true],
+        ['medkom_staf', '/medkom/permintaan', true],
+        ['medkom_staf', '/medkom/sosial', false],
+        ['medkom_staf', '/admin/aspirasi', false],
+        ['medkom_staf', '/admin/pesan', false],
+        ['medkom_staf', '/admin/agenda', false],
+        ['medkom_staf', '/admin/analytics', false],
+        ['medkom_staf', '/admin', false],
+        ['admin', '/medkom/sosial', true],
     ]
     it.each(cases)('%s → %s = %s', (role, path, expected) => {
         expect(canAccessPath(role, path)).toBe(expected)
@@ -43,6 +75,8 @@ describe('matriks akses route', () => {
         expect(isProtectedPath('/admin-panel')).toBe(false)
         expect(isProtectedPath('/adminekraf/x')).toBe(true)
         expect(isProtectedPath('/sekumx')).toBe(false)
+        expect(isProtectedPath('/medkom/sosial')).toBe(true)
+        expect(isProtectedPath('/medkominfo')).toBe(false)
     })
 
     it('admin selalu lolos hasRole', () => {

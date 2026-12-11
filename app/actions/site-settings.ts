@@ -10,7 +10,7 @@ import { SITE_SETTINGS_TAG } from '@/lib/content/site-settings.server'
  * fitur, maintenance) tampil seketika ke semua pengunjung.
  */
 export async function refreshPublicSiteSettingsAction(): Promise<{ ok: boolean }> {
-    const staff = await getAuthorizedStaff(['admin'])
+    const staff = await getAuthorizedStaff(['medkom'])
     if (!staff) return { ok: false }
     updateTag(SITE_SETTINGS_TAG)
     return { ok: true }

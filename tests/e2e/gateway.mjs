@@ -43,6 +43,8 @@ const USERS = [
   { id: 'a0000000-0000-4000-8000-000000000004', email: 'ekraf@himatifa.test', role: 'adminekraf', name: 'Ekraf Uji' },
   { id: 'a0000000-0000-4000-8000-000000000005', email: 'mfa@himatifa.test', role: 'admin', name: 'Admin MFA', factor: 'f0000000-0000-4000-8000-000000000005' },
   { id: 'a0000000-0000-4000-8000-000000000006', email: 'tamu@himatifa.test', role: null, name: 'Bukan Pengurus' },
+  { id: 'a0000000-0000-4000-8000-000000000007', email: 'medkom@himatifa.test', role: 'medkom', name: 'Kadep Medkom Uji' },
+  { id: 'a0000000-0000-4000-8000-000000000008', email: 'stafmedkom@himatifa.test', role: 'medkom_staf', name: 'Staf Medkom Uji' },
 ]
 for (const u of USERS) {
   await db.query(`insert into auth.users (id, email) values ($1, $2)`, [u.id, u.email])

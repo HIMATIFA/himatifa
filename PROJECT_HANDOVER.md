@@ -178,7 +178,9 @@
 | Sekretaris Umum | Arsip surat (PDF), LPJ, notulensi rapat, presensi pengurus | `/sekum/*` |
 | Bendahara Umum | Pencatatan kas masuk/keluar & grafik | `/bendum/kas` |
 | Admin Ekraf | Kelola produk, stok, pesanan, laporan penjualan | `/adminekraf` |
-| Admin (super) | Konten publik, pengurus, aspirasi, maintenance, analitik | `/admin/*` |
+| Kepala Departemen Medkominfo | Berita (menyetujui naskah staf), agenda, kategori, media, aspirasi, pesan kontak, analitik, media sosial | `/admin/berita` dst., `/medkom/*` |
+| Staf Medkominfo | Menulis berita (Draft / Menunggu Review), unggah media | `/admin/berita`, `/admin/media` |
+| Admin (Ketua Himpunan) | Seluruh modul + struktur BPH, pengaturan, maintenance, audit log | `/admin/*` |
 
 **Dokumen pendukung di repository [FAKTA]:**
 
@@ -891,7 +893,9 @@ Bukan endpoint buatan proyek, tetapi merupakan "API" de facto. Ringkasan operasi
 
 | Segmen | Role |
 |---|---|
-| `/admin/**` (termasuk `/admin/pesan`, `/admin/audit`) | `admin` |
+| `/admin`, `/admin/bph`, `/admin/pengaturan`, `/admin/audit` | `admin` |
+| `/admin/agenda`, `/admin/kategori`, `/admin/aspirasi`, `/admin/pesan`, `/admin/analytics`, `/medkom/**` | `medkom` |
+| `/admin/berita`, `/admin/media` | `medkom`, `medkom_staf` (staf hanya Draft/Review, ditegakkan RLS) |
 | `/adminekraf` | `adminekraf` (`ekraf` dinormalkan menjadi `adminekraf`) |
 | `/bendum/kas` | `bendum` |
 | `/sekum/lpj` (dan `/bendum/lpj` → dialihkan ke sini) | `sekum`, `bendum` |

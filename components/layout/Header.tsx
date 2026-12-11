@@ -41,6 +41,13 @@ export default function Header({
         adminekraf: 'Manajemen Ekraf',
         pesan: 'Inbox Pesan Kontak',
         audit: 'Audit Log',
+        aspirasi: 'Aspirasi Masuk',
+        sosial: 'Media Sosial',
+        permintaan: 'Permintaan Publikasi',
+        kalender: 'Kalender Konten',
+        pengumuman: 'Pengumuman Beranda',
+        konten: 'FAQ & Showcase',
+        'brand-kit': 'Brand Kit',
     }
 
     const divisionLabels: Record<string, string> = {
@@ -49,6 +56,8 @@ export default function Header({
         bendum: 'Keuangan',
         adminekraf: 'Ekonomi Kreatif',
         ekraf: 'Ekonomi Kreatif',
+        medkom: 'Medkominfo',
+        medkom_staf: 'Medkominfo',
     }
 
     const segments = pathname.split('/').filter(Boolean)

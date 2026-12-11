@@ -27,6 +27,8 @@ export const USERS = {
     ekrafAlias: '00000000-0000-4000-8000-000000000005',
     noProfile: '00000000-0000-4000-8000-000000000006',
     mfaUser: '00000000-0000-4000-8000-000000000007',
+    medkom: '00000000-0000-4000-8000-000000000008',
+    medkomStaf: '00000000-0000-4000-8000-000000000009',
 } as const
 
 export function migrationFiles(): string[] {
@@ -69,6 +71,8 @@ async function seed(db: PGlite) {
         [USERS.ekrafAlias, 'ekraf', 'Ekraf Alias'],
         [USERS.noProfile, null, 'Tanpa Profil'],
         [USERS.mfaUser, 'admin', 'Admin MFA'],
+        [USERS.medkom, 'medkom', 'Kadep Medkom'],
+        [USERS.medkomStaf, 'medkom_staf', 'Staf Medkom'],
     ]
     for (const [id, role, name] of profiles) {
         await db.query(`insert into auth.users (id, email) values ($1, $2)`, [id, `${name.replace(/\s/g, '').toLowerCase()}@example.test`])

@@ -1,7 +1,7 @@
 /** Helper analitik tanpa dependensi validasi (aman untuk bundle browser). Skema payload: page-view-schema.ts. */
 
 /** Halaman yang TIDAK dicatat: area staf, login, API, dan data pribadi. */
-const EXCLUDED_PREFIXES = ['/admin', '/adminekraf', '/bendum', '/sekum', '/login', '/api', '/auth']
+const EXCLUDED_PREFIXES = ['/admin', '/adminekraf', '/bendum', '/sekum', '/medkom', '/login', '/api', '/auth']
 
 /** Segmen dinamis yang memuat kode pribadi diganti placeholder sebelum disimpan. */
 const DYNAMIC_SEGMENTS: [RegExp, string][] = [

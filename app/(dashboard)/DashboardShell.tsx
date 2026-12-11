@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import Sidebar, { type UserRole } from '@/components/layout/Sidebar'
 import Header from '@/components/layout/Header'
+import { StaffRoleProvider } from '@/components/providers/StaffRoleProvider'
 
 interface DashboardShellProps {
     children: React.ReactNode
@@ -52,7 +53,9 @@ export default function DashboardShell({
                 />
 
                 <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 scrollbar-thin">
-                    <div className="mx-auto max-w-7xl w-full">{children}</div>
+                    <div className="mx-auto max-w-7xl w-full">
+                        <StaffRoleProvider role={userRole}>{children}</StaffRoleProvider>
+                    </div>
                 </main>
             </div>
         </div>

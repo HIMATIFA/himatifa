@@ -3,7 +3,7 @@
  * Sidebar, dan redirect setelah login. Otorisasi data tetap ditegakkan RLS.
  */
 
-export const APP_ROLES = ['admin', 'sekum', 'bendum', 'adminekraf'] as const
+export const APP_ROLES = ['admin', 'sekum', 'bendum', 'adminekraf', 'medkom', 'medkom_staf'] as const
 export type AppRole = (typeof APP_ROLES)[number]
 
 /** Nilai role yang mungkin tersimpan di tabel `profiles` (termasuk alias lama). */
@@ -14,9 +14,11 @@ export const ROLE_HOME: Record<AppRole, string> = {
     sekum: '/sekum/surat',
     bendum: '/bendum/kas',
     adminekraf: '/adminekraf',
+    medkom: '/admin/berita',
+    medkom_staf: '/admin/berita',
 }
 
-export const PROTECTED_PREFIXES = ['/admin', '/sekum', '/bendum', '/adminekraf'] as const
+export const PROTECTED_PREFIXES = ['/admin', '/sekum', '/bendum', '/adminekraf', '/medkom'] as const
 
 /** Aturan paling spesifik ditulis lebih dulu. Admin selalu diizinkan. */
 const ACCESS_RULES: ReadonlyArray<{ prefix: string; roles: readonly AppRole[] }> = [
@@ -25,6 +27,18 @@ const ACCESS_RULES: ReadonlyArray<{ prefix: string; roles: readonly AppRole[] }>
     { prefix: '/sekum', roles: ['sekum'] },
     { prefix: '/bendum', roles: ['bendum'] },
     { prefix: '/adminekraf', roles: ['adminekraf'] },
+    // MEDKOMINFO: staf menulis berita & mengunggah media; Kepala Departemen
+    // mengelola seluruh konten publik, kanal masuk, dan analitik.
+    { prefix: '/admin/berita', roles: ['medkom', 'medkom_staf'] },
+    { prefix: '/admin/media', roles: ['medkom', 'medkom_staf'] },
+    { prefix: '/admin/agenda', roles: ['medkom'] },
+    { prefix: '/admin/kategori', roles: ['medkom'] },
+    { prefix: '/admin/aspirasi', roles: ['medkom'] },
+    { prefix: '/admin/pesan', roles: ['medkom'] },
+    { prefix: '/admin/analytics', roles: ['medkom'] },
+    { prefix: '/medkom/kalender', roles: ['medkom', 'medkom_staf'] },
+    { prefix: '/medkom/permintaan', roles: ['medkom', 'medkom_staf'] },
+    { prefix: '/medkom', roles: ['medkom'] },
     { prefix: '/admin', roles: [] },
 ]
 

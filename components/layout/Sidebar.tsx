@@ -23,13 +23,14 @@ import {
     ShieldCheck,
     MessageSquareText,
     Inbox,
-    History
+    History,
+    Share2
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { logoutAction } from '@/app/actions/auth'
 
-export type UserRole = 'admin' | 'sekum' | 'bendum' | 'adminekraf' | 'ekraf'
+export type UserRole = 'admin' | 'sekum' | 'bendum' | 'adminekraf' | 'ekraf' | 'medkom' | 'medkom_staf'
 
 interface NavItem {
     id: string
@@ -89,6 +90,22 @@ export const roleDetails: Record<string, { name: string; title: string; badgeBg:
         avatar: 'https://api.dicebear.com/7.x/notionists/svg?seed=Ekraf',
         homePath: '/adminekraf'
     },
+    medkom: {
+        name: 'Kadep Medkominfo',
+        title: 'Kepala Departemen Medkominfo',
+        badgeBg: 'bg-rose-100 text-rose-700 border-rose-200',
+        textColor: 'text-rose-600',
+        avatar: 'https://api.dicebear.com/7.x/notionists/svg?seed=Medkom',
+        homePath: '/admin/berita'
+    },
+    medkom_staf: {
+        name: 'Staf Medkominfo',
+        title: 'Staf Medkominfo',
+        badgeBg: 'bg-rose-100 text-rose-700 border-rose-200',
+        textColor: 'text-rose-600',
+        avatar: 'https://api.dicebear.com/7.x/notionists/svg?seed=MedkomStaf',
+        homePath: '/admin/berita'
+    },
     ekraf: {
         name: 'Admin Ekraf',
         title: 'Admin Ekraf',
@@ -112,6 +129,7 @@ export default function Sidebar({
 
     const [realtimeCounts, setRealtimeCounts] = useState({
         berita: 0,
+        beritaReview: 0,
         agenda: 0,
         aspirasiUnread: 0,
         pesanBaru: 0,
@@ -128,11 +146,13 @@ export default function Sidebar({
     const displayName = userName || userEmail || currentProfile.name
 
     useEffect(() => {
-        if (normalizedRole !== 'admin') return
+        if (!['admin', 'medkom', 'medkom_staf'].includes(normalizedRole)) return
 
+        // Tabel yang tidak boleh dibaca role ini dikembalikan RLS sebagai 0 baris.
         const fetchCounts = async () => {
-            const [beritaRes, agendaRes, aspirasiRes, pesanRes] = await Promise.all([
+            const [beritaRes, reviewRes, agendaRes, aspirasiRes, pesanRes] = await Promise.all([
                 supabase.from('berita').select('id', { count: 'exact', head: true }),
+                supabase.from('berita').select('id', { count: 'exact', head: true }).eq('status', 'Review'),
                 supabase.from('agenda').select('id', { count: 'exact', head: true }),
                 supabase
                     .from('aspirasi')
@@ -146,6 +166,7 @@ export default function Sidebar({
 
             setRealtimeCounts({
                 berita: beritaRes.count ?? 0,
+                beritaReview: reviewRes.count ?? 0,
                 agenda: agendaRes.count ?? 0,
                 aspirasiUnread: aspirasiRes.count ?? 0,
                 pesanBaru: pesanRes.count ?? 0,
@@ -194,12 +215,14 @@ export default function Sidebar({
         return pathname.startsWith(path)
     }
 
+    const hasPendingReview = normalizedRole !== 'medkom_staf' && realtimeCounts.beritaReview > 0
+
     const masterNavSections: NavSection[] = [
         {
             title: 'Overview',
-            roles: ['admin'],
+            roles: ['admin', 'medkom'],
             items: [
-                { id: 'dashboard', label: 'Dashboard Overview', path: '/admin', icon: LayoutDashboard },
+                { id: 'dashboard', label: 'Dashboard Overview', path: '/admin', icon: LayoutDashboard, roles: ['admin'] },
                 { id: 'analytics', label: 'Site Analytics', path: '/admin/analytics', icon: BarChart3 },
             ],
         },
@@ -230,14 +253,16 @@ export default function Sidebar({
         },
         {
             title: 'Content & Media',
-            roles: ['admin'],
+            roles: ['admin', 'medkom', 'medkom_staf'],
             items: [
                 {
                     id: 'berita',
                     label: 'Artikel & Berita',
                     path: '/admin/berita',
                     icon: Newspaper,
-                    count: realtimeCounts.berita,
+                    // Penyetuju melihat jumlah naskah yang menunggu review.
+                    count: hasPendingReview ? realtimeCounts.beritaReview : realtimeCounts.berita,
+                    isUnreadAlert: hasPendingReview,
                 },
                 {
                     id: 'agenda',
@@ -245,11 +270,13 @@ export default function Sidebar({
                     path: '/admin/agenda',
                     icon: CalendarDays,
                     count: realtimeCounts.agenda,
+                    roles: ['admin', 'medkom'],
                 },
-                { id: 'bph', label: 'Struktur BPH', path: '/admin/bph', icon: Users },
-                { id: 'kategori', label: 'Kategori Modul', path: '/admin/kategori', icon: Folders },
+                { id: 'bph', label: 'Struktur BPH', path: '/admin/bph', icon: Users, roles: ['admin'] },
+                { id: 'kategori', label: 'Kategori Modul', path: '/admin/kategori', icon: Folders, roles: ['admin', 'medkom'] },
                 {
                     id: 'aspirasi',
+                    roles: ['admin', 'medkom'],
                     label: 'Aspirasi Masuk',
                     path: '/admin/aspirasi',
                     icon: MessageSquareText,
@@ -258,6 +285,7 @@ export default function Sidebar({
                 },
                 {
                     id: 'pesan',
+                    roles: ['admin', 'medkom'],
                     label: 'Pesan Kontak',
                     path: '/admin/pesan',
                     icon: Inbox,
@@ -267,10 +295,17 @@ export default function Sidebar({
             ],
         },
         {
+            title: 'Medkominfo',
+            roles: ['admin', 'medkom', 'medkom_staf'],
+            items: [
+                { id: 'media', label: 'Media Library', path: '/admin/media', icon: ImageIcon },
+                { id: 'sosial', label: 'Media Sosial', path: '/medkom/sosial', icon: Share2, roles: ['admin', 'medkom'] },
+            ],
+        },
+        {
             title: 'System',
             roles: ['admin'],
             items: [
-                { id: 'media', label: 'Media Library', path: '/admin/media', icon: ImageIcon },
                 { id: 'pengaturan', label: 'Pengaturan Web', path: '/admin/pengaturan', icon: Settings },
                 { id: 'audit', label: 'Audit Log', path: '/admin/audit', icon: History },
             ],
