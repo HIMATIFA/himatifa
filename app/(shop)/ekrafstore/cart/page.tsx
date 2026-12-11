@@ -123,6 +123,7 @@ export default function CartPage() {
                     <div className="flex items-center gap-3">
                         <Link
                             href="/ekrafstore"
+                            aria-label="Kembali ke Ekraf Store"
                             className="grid size-9 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-100 hover:text-blue-600"
                         >
                             <ArrowLeft className="size-4" />

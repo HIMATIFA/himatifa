@@ -17,8 +17,8 @@ export const metadata: Metadata = {
         images: [
             {
                 url: '/himatifabg.png',
-                width: 1200,
-                height: 630,
+                width: 500,
+                height: 500,
                 alt: 'Layanan Akademik HIMATIFA UMSURA',
             },
         ],

@@ -312,7 +312,9 @@ export default function LoginForm({ next, notice }: { next?: string; notice?: st
                                         type="button"
                                         disabled={isLocked}
                                         onClick={() => setShowPassword(!showPassword)}
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 transition-colors hover:text-slate-700 cursor-pointer disabled:opacity-50"
+                                        aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                                        aria-pressed={showPassword}
+                                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 transition-colors hover:text-slate-700 cursor-pointer disabled:opacity-50"
                                     >
                                         {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                     </button>
