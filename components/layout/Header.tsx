@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ChevronRight, Menu, Maximize, Minimize, ExternalLink, Globe, Shield } from 'lucide-react'
+import { ChevronRight, Menu, Maximize, Minimize, ExternalLink, Globe, Shield, ShieldCheck, ShieldAlert } from 'lucide-react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { type UserRole, roleDetails } from './Sidebar'
@@ -11,6 +11,7 @@ interface HeaderProps {
     userRole?: UserRole
     userName?: string | null
     userEmail?: string | null
+    mfaEnrolled?: boolean
 }
 
 export default function Header({
@@ -18,6 +19,7 @@ export default function Header({
                                    userRole = 'admin',
                                    userName,
                                    userEmail,
+                                   mfaEnrolled = false,
                                }: HeaderProps) {
     const pathname = usePathname()
     const [isFullscreen, setIsFullscreen] = useState(false)
@@ -37,6 +39,8 @@ export default function Header({
         lpj: 'LPJ & Anggaran Kegiatan',
         kas: 'Kas Organisasi',
         adminekraf: 'Manajemen Ekraf',
+        pesan: 'Inbox Pesan Kontak',
+        audit: 'Audit Log',
     }
 
     const divisionLabels: Record<string, string> = {
@@ -97,6 +101,19 @@ export default function Header({
                     <Shield className="size-3.5" />
                     <span>{profile.title}</span>
                 </div>
+
+                <Link
+                    href="/login/mfa/setup"
+                    className={`hidden md:inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold transition ${
+                        mfaEnrolled
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                            : 'border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100'
+                    }`}
+                    title={mfaEnrolled ? 'Verifikasi dua langkah aktif' : 'Aktifkan verifikasi dua langkah (MFA)'}
+                >
+                    {mfaEnrolled ? <ShieldCheck className="size-3.5" /> : <ShieldAlert className="size-3.5" />}
+                    <span>{mfaEnrolled ? 'MFA Aktif' : 'Aktifkan MFA'}</span>
+                </Link>
 
                 <button
                     onClick={toggleFullScreen}

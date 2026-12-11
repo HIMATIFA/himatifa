@@ -2,7 +2,9 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
+import { normalizeRole } from '@/lib/security/roles'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     Search,
@@ -90,10 +92,7 @@ export default function DashboardAspirasiPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -115,7 +114,7 @@ export default function DashboardAspirasiPage() {
                 .eq('id', user.id)
                 .single()
 
-            const role = profile?.role || user.user_metadata?.role
+            const role = normalizeRole(profile?.role)
 
             if (role !== 'admin') {
                 setIsAuthorized(false)
@@ -261,25 +260,15 @@ export default function DashboardAspirasiPage() {
         const rows = filteredAspirasi.map((a) => [
             a.ticket_number,
             new Date(a.created_at).toLocaleDateString('id-ID'),
-            `"${(a.is_anonymous ? 'Anonim Mahasiswa' : a.sender_name || '-').replace(/"/g, '""')}"`,
+            a.is_anonymous ? 'Anonim Mahasiswa' : a.sender_name || '-',
             a.is_anonymous ? '-' : a.sender_nim || '-',
             a.sentiment,
-            `"${a.category.replace(/"/g, '""')}"`,
-            `"${a.message.replace(/"/g, '""')}"`,
+            a.category,
+            a.message,
             a.status,
-            `"${(a.admin_response || '-').replace(/"/g, '""')}"`,
+            a.admin_response || '-',
         ])
-
-        const csvContent =
-            'data:text/csv;charset=utf-8,' +
-            [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `aspirasi-himatifa-${new Date().toISOString().split('T')[0]}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        downloadCsv(`aspirasi-himatifa-${todayStamp()}.csv`, [headers, ...rows])
     }
 
     if (isCheckingAuth) {

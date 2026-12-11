@@ -3,7 +3,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
+import { normalizeRole, hasRole } from '@/lib/security/roles'
 import { showCrudToast } from '@/app/utils/swal'
 import {
     ArrowUpRight,
@@ -82,10 +84,7 @@ export default function BendumKasPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -109,9 +108,9 @@ export default function BendumKasPage() {
                 .eq('id', user.id)
                 .single()
 
-            const role = profile?.role || user.user_metadata?.role
+            const role = normalizeRole(profile?.role)
 
-            if (role !== 'bendum' && role !== 'admin') {
+            if (!role || !hasRole(role, ['bendum'])) {
                 setIsAuthorized(false)
                 setIsCheckingAuth(false)
                 return
@@ -360,25 +359,16 @@ export default function BendumKasPage() {
 
     // Export CSV
     const handleExportData = () => {
-        const csvContent =
-            'data:text/csv;charset=utf-8,' +
-            'Tanggal,Deskripsi,Kategori,Tipe,Nominal\n' +
-            transactions
-                .map(
-                    (t) =>
-                        `"${t.transaction_date}","${t.description.replace(/"/g, '""')}","${t.category}","${
-                            t.type === 'income' ? 'Pemasukan' : 'Pengeluaran'
-                        }",${t.amount}`
-                )
-                .join('\n')
-
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `Laporan_Keuangan_HIMATIFA_${new Date().toISOString().slice(0, 10)}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        downloadCsv(`Laporan_Keuangan_HIMATIFA_${todayStamp()}.csv`, [
+            ['Tanggal', 'Deskripsi', 'Kategori', 'Tipe', 'Nominal'],
+            ...transactions.map((t) => [
+                t.transaction_date,
+                t.description,
+                t.category,
+                t.type === 'income' ? 'Pemasukan' : 'Pengeluaran',
+                t.amount,
+            ]),
+        ])
     }
 
     const filteredTransactions = useMemo(() => {

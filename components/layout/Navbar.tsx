@@ -48,7 +48,7 @@ export function Navbar() {
                     }`}
                 >
                     <Link
-                        href="/public"
+                        href="/"
                         className="group flex items-center gap-3 transition-transform duration-300 hover:scale-[1.02]"
                     >
                         <Image

@@ -2,7 +2,9 @@
 
 import { useState, useMemo, useEffect } from 'react'
 import Link from 'next/link'
-import { createBrowserClient } from '@supabase/ssr'
+import { getPublicClient } from '@/lib/supabase/public'
+import { registerEventAction } from '@/app/actions/events'
+import { DEFAULT_CATEGORY_NAMES, fetchCategoryNames } from '@/lib/content/categories'
 import {
     motion,
     useScroll,
@@ -23,7 +25,8 @@ import {
     X,
     CalendarPlus,
     CheckCircle2,
-    Loader2
+    Loader2,
+    AlertCircle
 } from 'lucide-react'
 
 interface AgendaPublik {
@@ -36,6 +39,20 @@ interface AgendaPublik {
     location: string
     division: string
     description: string | null
+    registration_open?: boolean
+    registration_quota?: number | null
+}
+
+interface RegistrationSummary {
+    registered: number
+    quota: number | null
+}
+
+type RegistrationState = 'open' | 'full' | 'closed'
+
+/** Tanggal hari ini menurut WIB (YYYY-MM-DD), sama dengan aturan di database. */
+function todayWib() {
+    return new Date(Date.now() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10)
 }
 
 const container: Variants = {
@@ -111,16 +128,18 @@ export default function EventsPage() {
     const [statusFilter, setStatusFilter] = useState<'semua' | 'aktif' | 'selesai'>('semua')
     const [activeModalEvent, setActiveModalEvent] = useState<AgendaPublik | null>(null)
     const [registeredSuccess, setRegisteredSuccess] = useState(false)
+    const [isSubmitting, setIsSubmitting] = useState(false)
+    const [registerError, setRegisterError] = useState<string | null>(null)
+    const [summaries, setSummaries] = useState<Record<string, RegistrationSummary>>({})
+    const [registrationEnabled, setRegistrationEnabled] = useState(true)
+    const [categoryOptions, setCategoryOptions] = useState<string[]>(DEFAULT_CATEGORY_NAMES.Agenda)
 
     const { scrollYProgress } = useScroll()
     const progressScale = useSpring(scrollYProgress, { stiffness: 120, damping: 28, mass: 0.4 })
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getPublicClient(),
         []
     )
 
@@ -150,15 +169,41 @@ export default function EventsPage() {
             setIsLoading(false)
         }
 
+        const fetchRegistrationInfo = async () => {
+            const [summaryRes, featuresRes] = await Promise.all([
+                supabase.rpc('get_agenda_registration_summary'),
+                supabase.from('site_settings').select('value').eq('key', 'site_features').maybeSingle(),
+            ])
+            if (!summaryRes.error && summaryRes.data) {
+                const map: Record<string, RegistrationSummary> = {}
+                for (const row of summaryRes.data as { agenda_id: string; registered: number; quota: number | null }[]) {
+                    map[row.agenda_id] = { registered: Number(row.registered), quota: row.quota === null ? null : Number(row.quota) }
+                }
+                setSummaries(map)
+            }
+            const features = featuresRes.data?.value as { allowEventRegistration?: boolean } | undefined
+            setRegistrationEnabled(features?.allowEventRegistration !== false)
+        }
+
         fetchEvents()
+        fetchRegistrationInfo()
+        fetchCategoryNames(supabase, 'Agenda').then(setCategoryOptions)
     }, [supabase])
+
+    const registrationState = (event: AgendaPublik): RegistrationState => {
+        if (!registrationEnabled || event.registration_open === false || event.status === 'Selesai') return 'closed'
+        if (event.date && event.date < todayWib()) return 'closed'
+        const summary = summaries[event.id]
+        const quota = summary?.quota ?? event.registration_quota ?? null
+        if (quota !== null && (summary?.registered ?? 0) >= quota) return 'full'
+        return 'open'
+    }
 
     // Kategori dinamis mengikuti data + opsi di form admin
     const categories = useMemo(() => {
-        const base = ['Program Kerja', 'Seminar / Workshop', 'Lomba / Kompetisi', 'Pengabdian Masyarakat', 'Rapat Internal']
         const dynamic = events.map((e) => e.type).filter(Boolean)
-        return ['Semua', ...Array.from(new Set([...base, ...dynamic]))]
-    }, [events])
+        return ['Semua', ...Array.from(new Set([...categoryOptions, ...dynamic]))]
+    }, [events, categoryOptions])
 
     const filteredEvents = useMemo(() => {
         return events.filter((event) => {
@@ -182,13 +227,44 @@ export default function EventsPage() {
         })
     }, [events, searchQuery, selectedCategory, statusFilter])
 
-    const handleRegisterSubmit = (e: React.FormEvent) => {
+    const openRegistration = (event: AgendaPublik) => {
+        setRegisterError(null)
+        setRegisteredSuccess(false)
+        setActiveModalEvent(event)
+    }
+
+    const closeRegistration = () => {
+        if (isSubmitting) return
+        setActiveModalEvent(null)
+        setRegisteredSuccess(false)
+        setRegisterError(null)
+    }
+
+    const handleRegisterSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault()
+        if (!activeModalEvent || isSubmitting) return
+        const formData = new FormData(e.currentTarget)
+        formData.set('agendaId', activeModalEvent.id)
+        setIsSubmitting(true)
+        setRegisterError(null)
+        const result = await registerEventAction(formData)
+        setIsSubmitting(false)
+        if (!result.ok) {
+            setRegisterError(result.error)
+            // Sinkronkan tombol di daftar agar tidak menawarkan pendaftaran yang sudah ditolak server.
+            const agendaId = activeModalEvent.id
+            if (result.code === 'REGISTRATION_FULL') {
+                setSummaries((prev) => {
+                    const quota = prev[agendaId]?.quota ?? activeModalEvent.registration_quota ?? 0
+                    return { ...prev, [agendaId]: { registered: quota, quota } }
+                })
+            } else if (result.code === 'REGISTRATION_CLOSED') {
+                setEvents((prev) => prev.map((ev) => (ev.id === agendaId ? { ...ev, registration_open: false } : ev)))
+            }
+            return
+        }
+        setSummaries((prev) => ({ ...prev, [activeModalEvent.id]: { registered: result.registered, quota: result.quota } }))
         setRegisteredSuccess(true)
-        setTimeout(() => {
-            setRegisteredSuccess(false)
-            setActiveModalEvent(null)
-        }, 1800)
     }
 
     return (
@@ -421,13 +497,25 @@ export default function EventsPage() {
                                         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 md:mt-0 md:border-t-0 md:pt-0 md:flex-col md:items-end md:shrink-0">
                                             {!isDone && (
                                                 <>
-                                                    <button
-                                                        onClick={() => setActiveModalEvent(event)}
-                                                        className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/10 transition hover:bg-blue-500 active:scale-[0.98] cursor-pointer"
-                                                    >
-                                                        <span>Daftar Acara</span>
-                                                        <ArrowRight className="size-3.5" />
-                                                    </button>
+                                                    {registrationState(event) === 'open' ? (
+                                                        <button
+                                                            onClick={() => openRegistration(event)}
+                                                            className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/10 transition hover:bg-blue-500 active:scale-[0.98] cursor-pointer"
+                                                        >
+                                                            <span>Daftar Acara</span>
+                                                            <ArrowRight className="size-3.5" />
+                                                        </button>
+                                                    ) : (
+                                                        <span className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-500">
+                                                            {registrationState(event) === 'full' ? 'Kuota Penuh' : 'Pendaftaran Ditutup'}
+                                                        </span>
+                                                    )}
+                                                    {summaries[event.id] && registrationState(event) !== 'closed' && (
+                                                        <span className="text-[10px] font-semibold text-slate-400">
+                                                            {summaries[event.id].registered}
+                                                            {summaries[event.id].quota ? ` / ${summaries[event.id].quota}` : ''} pendaftar
+                                                        </span>
+                                                    )}
 
                                                     <a
                                                         href={makeGoogleCalendarUrl(event)}
@@ -516,7 +604,7 @@ export default function EventsPage() {
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            onClick={() => setActiveModalEvent(null)}
+                            onClick={closeRegistration}
                             className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
                         />
 
@@ -527,7 +615,8 @@ export default function EventsPage() {
                             className="relative z-10 w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-xl sm:p-8"
                         >
                             <button
-                                onClick={() => setActiveModalEvent(null)}
+                                onClick={closeRegistration}
+                                aria-label="Tutup"
                                 className="absolute right-4 top-4 grid size-8 place-items-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition cursor-pointer"
                             >
                                 <X className="size-4" />
@@ -539,11 +628,19 @@ export default function EventsPage() {
                                         <CheckCircle2 className="size-6" />
                                     </div>
                                     <h3 className="text-base font-bold text-slate-900">
-                                        Registrasi Berhasil!
+                                        Pendaftaran Tercatat!
                                     </h3>
                                     <p className="mt-1.5 text-xs text-slate-500 font-medium">
-                                        Terima kasih telah mendaftar pada acara <strong>{activeModalEvent.title}</strong>. Informasi konfirmasi telah dikirimkan.
+                                        Terima kasih, data Anda untuk <strong>{activeModalEvent.title}</strong> sudah tersimpan.
+                                        Informasi lanjutan akan dikirim panitia melalui WhatsApp yang Anda daftarkan.
                                     </p>
+                                    <button
+                                        type="button"
+                                        onClick={closeRegistration}
+                                        className="mt-5 inline-flex items-center justify-center rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                                    >
+                                        Tutup
+                                    </button>
                                 </div>
                             ) : (
                                 <div>
@@ -573,7 +670,11 @@ export default function EventsPage() {
                                             </label>
                                             <input
                                                 type="text"
+                                                name="fullName"
                                                 required
+                                                minLength={2}
+                                                maxLength={120}
+                                                autoComplete="name"
                                                 placeholder="Masukkan nama lengkap Anda..."
                                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                             />
@@ -581,12 +682,18 @@ export default function EventsPage() {
 
                                         <div>
                                             <label className="mb-1 block text-xs font-semibold text-slate-700">
-                                                NIM / Angkatan <span className="text-red-500">*</span>
+                                                NIM <span className="text-red-500">*</span>
                                             </label>
                                             <input
                                                 type="text"
+                                                name="nim"
                                                 required
-                                                placeholder="Contoh: 20240140001"
+                                                minLength={5}
+                                                maxLength={20}
+                                                pattern="[0-9A-Za-z ]{5,24}"
+                                                title="NIM berisi 5–20 huruf/angka"
+                                                autoComplete="off"
+                                                placeholder="Contoh: 2024xxxxxxx"
                                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                             />
                                         </div>
@@ -597,17 +704,53 @@ export default function EventsPage() {
                                             </label>
                                             <input
                                                 type="tel"
+                                                name="whatsapp"
                                                 required
-                                                placeholder="Contoh: 089601261250"
+                                                inputMode="tel"
+                                                autoComplete="tel"
+                                                maxLength={20}
+                                                placeholder="Contoh: 08xxxxxxxxxx"
                                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3.5 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                             />
                                         </div>
 
+                                        {/* Honeypot anti-bot: tidak terlihat oleh manusia */}
+                                        <input
+                                            type="text"
+                                            name="website"
+                                            tabIndex={-1}
+                                            autoComplete="off"
+                                            aria-hidden="true"
+                                            className="absolute -left-[9999px] h-0 w-0 opacity-0"
+                                        />
+
+                                        <label className="flex items-start gap-2.5 text-[11px] leading-relaxed text-slate-500 cursor-pointer">
+                                            <input
+                                                type="checkbox"
+                                                name="consent"
+                                                required
+                                                className="mt-0.5 size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                                            />
+                                            <span>
+                                                Saya setuju nama, NIM, dan nomor WhatsApp saya disimpan dan digunakan panitia HIMATIFA
+                                                hanya untuk keperluan acara ini.
+                                            </span>
+                                        </label>
+
+                                        {registerError && (
+                                            <p role="alert" className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-[11px] font-semibold text-red-700">
+                                                <AlertCircle className="mt-0.5 size-3.5 shrink-0" />
+                                                <span>{registerError}</span>
+                                            </p>
+                                        )}
+
                                         <button
                                             type="submit"
-                                            className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-semibold text-white shadow-md shadow-blue-600/10 transition hover:bg-blue-500 active:scale-[0.98] cursor-pointer"
+                                            disabled={isSubmitting}
+                                            className="mt-1 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 py-3 text-xs font-semibold text-white shadow-md shadow-blue-600/10 transition hover:bg-blue-500 active:scale-[0.98] disabled:opacity-60 cursor-pointer"
                                         >
-                                            <span>Konfirmasi Pendaftaran</span>
+                                            {isSubmitting && <Loader2 className="size-3.5 animate-spin" />}
+                                            <span>{isSubmitting ? 'Menyimpan pendaftaran...' : 'Konfirmasi Pendaftaran'}</span>
                                         </button>
                                     </form>
                                 </div>

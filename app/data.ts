@@ -1,5 +1,4 @@
 import { Variants } from 'framer-motion'
-import { FaInstagram, FaGithub, FaYoutube } from 'react-icons/fa6'
 
 export type UserRole = 'admin' | 'sekum' | 'bendum' | 'ekraf'
 
@@ -557,25 +556,6 @@ export interface PengurusItem {
     img?: boolean
 }
 
-export interface CategoryItem {
-    id: number
-    name: string
-    slug: string
-    type: 'Berita' | 'Agenda' | 'Umum'
-    itemCount: number
-    description: string
-    color: string
-}
-
-export interface MediaItem {
-    id: number
-    name: string
-    type: 'Gambar' | 'Dokumen' | 'Video'
-    size: string
-    date: string
-    url?: string
-}
-
 export interface DashboardStat {
     title: string
     value: string
@@ -773,10 +753,10 @@ export const departments: Record<DepartmentKey, DepartmentDetail> = {
 }
 
 export const people = [
-    { role: 'Ketua Himpunan', name: 'Vichras Mazcheranou Hafizh', image: '/bpi/vice.png' },
-    { role: 'Wakil Ketua', name: 'Andy Bagus Oesmady', image: '/bpi/andi.png' },
-    { role: 'Sekretaris', name: 'Aura Rizky Inayah Fadhilah', image: '/bpi/aura.png' },
-    { role: 'Bendahara', name: 'Maulidya Dliyaun Najah', image: '/bpi/mau.png' },
+    { role: 'Ketua Himpunan', name: 'Vichras Mazcheranou Hafizh', image: '/bpi/vice.webp' },
+    { role: 'Wakil Ketua', name: 'Andy Bagus Oesmady', image: '/bpi/andi.webp' },
+    { role: 'Sekretaris', name: 'Aura Rizky Inayah Fadhilah', image: '/bpi/aura.webp' },
+    { role: 'Bendahara', name: 'Maulidya Dliyaun Najah', image: '/bpi/mau.webp' },
 ]
 
 export const misi = [
@@ -802,12 +782,6 @@ export const stats = [
     { val: 5, label: 'Departemen', suffix: '', subtext: 'Fokus pilar pergerakan' },
     { val: 15, label: 'Program Kerja', suffix: '+', subtext: 'Aktif berkelanjutan' },
     { val: 500, label: 'Mahasiswa Aktif', suffix: '+', subtext: 'Komunitas solid & suportif' },
-]
-
-export const socials = [
-    { label: 'Instagram', href: 'https://instagram.com/himatifa_umsurabaya', icon: FaInstagram },
-    { label: 'GitHub', href: 'https://github.com/himatifa', icon: FaGithub },
-    { label: 'YouTube', href: 'https://youtube.com/@himatifa', icon: FaYoutube },
 ]
 
 export const faqData = [
@@ -971,7 +945,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/vice.png',
+        image: '/bpi/vice.webp',
         img: true
     },
     {
@@ -982,7 +956,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/andi.png',
+        image: '/bpi/andi.webp',
         img: true
     },
     {
@@ -993,7 +967,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/aura.png',
+        image: '/bpi/aura.webp',
         img: true
     },
     {
@@ -1004,7 +978,7 @@ export const bphMembers: PengurusItem[] = [
         division: 'BPH Inti',
         period: '2026/2027',
         status: 'Aktif',
-        image: '/bpi/mau.png',
+        image: '/bpi/mau.webp',
         img: true
     },
     {
@@ -1037,63 +1011,6 @@ export const bphMembers: PengurusItem[] = [
         status: 'Cuti',
         img: false
     }
-]
-
-export const categoriesData: CategoryItem[] = [
-    {
-        id: 1,
-        name: 'Event & Acara',
-        slug: 'event-acara',
-        type: 'Agenda',
-        itemCount: 18,
-        description: 'Kegiatan seminar, workshop, dan kompetisi himpunan.',
-        color: 'bg-blue-50 text-blue-700 border-blue-200'
-    },
-    {
-        id: 2,
-        name: 'Prestasi',
-        slug: 'prestasi',
-        type: 'Berita',
-        itemCount: 12,
-        description: 'Pencapaian dan kejuaraan mahasiswa Informatika.',
-        color: 'bg-amber-50 text-amber-700 border-amber-200'
-    },
-    {
-        id: 3,
-        name: 'Info Kampus',
-        slug: 'info-kampus',
-        type: 'Umum',
-        itemCount: 25,
-        description: 'Pengumuman resmi akademik dan fakultas.',
-        color: 'bg-emerald-50 text-emerald-700 border-emerald-200'
-    },
-    {
-        id: 4,
-        name: 'Rapat Internal',
-        slug: 'rapat-internal',
-        type: 'Agenda',
-        itemCount: 9,
-        description: 'Agenda konsolidasi BPH dan pengurus divisi.',
-        color: 'bg-purple-50 text-purple-700 border-purple-200'
-    },
-    {
-        id: 5,
-        name: 'Pers Release',
-        slug: 'press-release',
-        type: 'Berita',
-        itemCount: 14,
-        description: 'Publikasi resmi liputan kegiatan HIMATIFA.',
-        color: 'bg-rose-50 text-rose-700 border-rose-200'
-    }
-]
-
-export const mediaFiles: MediaItem[] = [
-    { id: 1, name: 'poster-oscar-2026.jpg', type: 'Gambar', size: '2.4 MB', date: '04 Okt 2026', url: 'https://images.unsplash.com/photo-1540317580384-e5d43616b9aa?w=500&q=80' },
-    { id: 2, name: 'logo-himatifa-utama.png', type: 'Gambar', size: '450 KB', date: '01 Okt 2026', url: 'https://images.unsplash.com/photo-1614332287897-cdc485fa562d?w=500&q=80' },
-    { id: 3, name: 'pedoman-organisasi-2026.pdf', type: 'Dokumen', size: '5.1 MB', date: '28 Sep 2026' },
-    { id: 4, name: 'dokumentasi-makrab-maba.jpg', type: 'Gambar', size: '3.2 MB', date: '25 Sep 2026', url: 'https://images.unsplash.com/photo-1523580494112-071d192c9e1d?w=500&q=80' },
-    { id: 5, name: 'teaser-pendelegasian-kmhe.mp4', type: 'Video', size: '18.5 MB', date: '20 Sep 2026' },
-    { id: 6, name: 'surat-undangan-bph-inti.pdf', type: 'Dokumen', size: '800 KB', date: '15 Sep 2026' },
 ]
 
 export const dashboardStats: DashboardStat[] = [

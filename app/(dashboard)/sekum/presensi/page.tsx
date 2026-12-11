@@ -3,7 +3,9 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv } from '@/lib/client/csv'
+import { normalizeRole, hasRole } from '@/lib/security/roles'
 import { showCrudToast } from '@/app/utils/swal'
 import { QRCodeSVG } from 'qrcode.react'
 import {
@@ -92,10 +94,7 @@ export default function SekumPresensiPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -129,9 +128,9 @@ export default function SekumPresensiPage() {
                 .eq('id', user.id)
                 .single()
 
-            const role = profile?.role || user.user_metadata?.role
+            const role = normalizeRole(profile?.role)
 
-            if (role !== 'sekum' && role !== 'admin') {
+            if (!role || !hasRole(role, ['sekum'])) {
                 setIsAuthorized(false)
                 setIsCheckingAuth(false)
                 return
@@ -240,13 +239,11 @@ export default function SekumPresensiPage() {
         }
 
         setIsSaving(true)
-        const randomCode = Math.random().toString(36).substring(2, 7).toUpperCase()
-        const sessionCode = `PRES-${randomCode}`
 
         const { data, error } = await supabase
             .from('presensi_sessions')
             .insert({
-                session_code: sessionCode,
+                // session_code dibuat database (acak kriptografis, 8 karakter).
                 event_name: formEventName.trim(),
                 session_date: formDate,
                 total_members: total,
@@ -316,28 +313,18 @@ export default function SekumPresensiPage() {
     }
 
     const handleExportSessionCsv = (record: (typeof enrichedSessions)[number]) => {
-        const rows = [
-            'No,Nama Lengkap,NIM,Departemen,Status Kehadiran,Waktu Scan,Keterangan',
-            ...record.entries.map((entry, idx) => {
-                const timeStr = new Date(entry.checked_in_at).toLocaleTimeString('id-ID', {
-                    hour: '2-digit',
-                    minute: '2-digit'
-                })
-                return `${idx + 1},"${entry.full_name.replace(/"/g, '""')}","${entry.nim}","${entry.division}","${
-                    entry.attendance_status
-                }","${timeStr}","${(entry.notes || '-').replace(/"/g, '""')}"`
-            })
-        ].join('\n')
-
-        const blob = new Blob([rows], { type: 'text/csv;charset=utf-8;' })
-        const url = URL.createObjectURL(blob)
-        const link = document.createElement('a')
-        link.href = url
-        link.download = `Presensi_${record.session_code}_${record.event_name.replace(/[^a-zA-Z0-9]/g, '_')}.csv`
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
-        URL.revokeObjectURL(url)
+        downloadCsv(`Presensi_${record.session_code}_${record.event_name.replace(/[^a-zA-Z0-9]/g, '_')}.csv`, [
+            ['No', 'Nama Lengkap', 'NIM', 'Departemen', 'Status Kehadiran', 'Waktu Scan', 'Keterangan'],
+            ...record.entries.map((entry, idx) => [
+                idx + 1,
+                entry.full_name,
+                entry.nim,
+                entry.division || '-',
+                entry.attendance_status,
+                new Date(entry.checked_in_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+                entry.notes || '-',
+            ]),
+        ])
     }
 
     const handleCopyLink = (code: string) => {

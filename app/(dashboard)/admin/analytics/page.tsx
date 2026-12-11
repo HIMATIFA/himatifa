@@ -1,7 +1,9 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
+import { friendlyDbError } from '@/lib/security/db-errors'
 import {
     Download,
     TrendingUp,
@@ -21,32 +23,26 @@ import {
     Loader2
 } from 'lucide-react'
 
-interface PageViewRow {
-    id: string
-    path: string
-    page_title: string | null
-    category: string | null
-    visitor_id: string
-    session_id: string
-    referrer: string | null
-    device: string | null
-    duration_seconds: number | null
-    created_at: string
+interface PeriodStats {
+    pageviews: number
+    visitors: number
+    avg_duration: number
+    sessions: number
+    single_page_sessions: number
 }
 
-interface BeritaPopulerRow {
-    id: string
-    title: string
-    category: string
-    views: number
+/** Hasil fungsi database get_site_analytics (agregasi di server, hari = WIB). */
+interface AnalyticsReport {
+    days: number
+    current: PeriodStats
+    previous: PeriodStats
+    daily: { date: string; pageviews: number; visitors: number }[]
+    referrers: { name: string; visits: number }[]
+    devices: Record<string, number>
+    pages: { path: string; title: string | null; category: string | null; current: number; previous: number }[]
 }
 
-interface EventPopulerRow {
-    id: string
-    title: string
-    category: string
-    status: string
-}
+const EMPTY_PERIOD: PeriodStats = { pageviews: 0, visitors: 0, avg_duration: 0, sessions: 0, single_page_sessions: 0 }
 
 const HARI_ID = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab']
 
@@ -73,109 +69,56 @@ function calcGrowth(current: number, previous: number): { label: string; isPosit
 
 export default function AdminAnalyticsPage() {
     const [timeRange, setTimeRange] = useState<'7d' | '30d' | '90d'>('30d')
-    const [viewsData, setViewsData] = useState<PageViewRow[]>([])
-    const [topBerita, setTopBerita] = useState<BeritaPopulerRow[]>([])
-    const [recentEvents, setRecentEvents] = useState<EventPopulerRow[]>([])
+    const [report, setReport] = useState<AnalyticsReport | null>(null)
+    const [loadError, setLoadError] = useState<string | null>(null)
     const [isLoading, setIsLoading] = useState(true)
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
     const daysCount = timeRange === '7d' ? 7 : timeRange === '30d' ? 30 : 90
 
     useEffect(() => {
+        let cancelled = false
         const fetchAnalytics = async () => {
             setIsLoading(true)
-
-            const sinceDate = new Date()
-            sinceDate.setDate(sinceDate.getDate() - daysCount * 2)
-
-            const [viewsRes, beritaRes, eventsRes] = await Promise.all([
-                supabase
-                    .from('page_views')
-                    .select('*')
-                    .gte('created_at', sinceDate.toISOString())
-                    .order('created_at', { ascending: true }),
-                supabase
-                    .from('berita')
-                    .select('id, title, category, views')
-                    .eq('status', 'Published')
-                    .order('views', { ascending: false })
-                    .limit(5),
-                supabase
-                    .from('events')
-                    .select('id, title, category, status')
-                    .order('created_at', { ascending: false })
-                    .limit(3),
-            ])
-
-            if (!viewsRes.error && viewsRes.data) {
-                setViewsData(viewsRes.data as PageViewRow[])
+            const { data, error } = await supabase.rpc('get_site_analytics', { p_days: daysCount })
+            if (cancelled) return
+            if (error) {
+                setLoadError(friendlyDbError(error, 'Data analitik gagal dimuat. Coba muat ulang halaman.'))
+                setReport(null)
+            } else {
+                setLoadError(null)
+                setReport(data as AnalyticsReport)
             }
-            if (!beritaRes.error && beritaRes.data) {
-                setTopBerita(beritaRes.data as BeritaPopulerRow[])
-            }
-            if (!eventsRes.error && eventsRes.data) {
-                setRecentEvents(eventsRes.data as EventPopulerRow[])
-            }
-
             setIsLoading(false)
         }
 
         fetchAnalytics()
+        return () => {
+            cancelled = true
+        }
     }, [supabase, daysCount])
 
     const analytics = useMemo(() => {
-        const now = new Date()
-        const currentStart = new Date(now)
-        currentStart.setDate(now.getDate() - daysCount)
+        const current = report?.current ?? EMPTY_PERIOD
+        const previous = report?.previous ?? EMPTY_PERIOD
 
-        const currentRows = viewsData.filter((r) => new Date(r.created_at) >= currentStart)
-        const prevRows = viewsData.filter((r) => new Date(r.created_at) < currentStart)
+        const bounceRate = current.sessions > 0 ? (current.single_page_sessions / current.sessions) * 100 : 0
+        const prevBounceRate = previous.sessions > 0 ? (previous.single_page_sessions / previous.sessions) * 100 : 0
 
-        const totalPageviews = currentRows.length
-        const prevPageviews = prevRows.length
-
-        const uniqueVisitors = new Set(currentRows.map((r) => r.visitor_id)).size
-        const prevUniqueVisitors = new Set(prevRows.map((r) => r.visitor_id)).size
-
-        const totalDuration = currentRows.reduce((sum, r) => sum + (r.duration_seconds || 0), 0)
-        const avgDuration = totalPageviews > 0 ? totalDuration / totalPageviews : 0
-
-        const prevTotalDuration = prevRows.reduce((sum, r) => sum + (r.duration_seconds || 0), 0)
-        const prevAvgDuration = prevPageviews > 0 ? prevTotalDuration / prevPageviews : 0
-
-        const sessionCounts = new Map<string, number>()
-        currentRows.forEach((r) => {
-            sessionCounts.set(r.session_id, (sessionCounts.get(r.session_id) || 0) + 1)
-        })
-        const totalSessions = sessionCounts.size
-        const singlePageSessions = Array.from(sessionCounts.values()).filter((c) => c === 1).length
-        const bounceRate = totalSessions > 0 ? (singlePageSessions / totalSessions) * 100 : 0
-
-        const prevSessionCounts = new Map<string, number>()
-        prevRows.forEach((r) => {
-            prevSessionCounts.set(r.session_id, (prevSessionCounts.get(r.session_id) || 0) + 1)
-        })
-        const prevTotalSessions = prevSessionCounts.size
-        const prevSingleSessions = Array.from(prevSessionCounts.values()).filter((c) => c === 1).length
-        const prevBounceRate = prevTotalSessions > 0 ? (prevSingleSessions / prevTotalSessions) * 100 : 0
-
-        const pvGrowth = calcGrowth(totalPageviews, prevPageviews)
-        const visGrowth = calcGrowth(uniqueVisitors, prevUniqueVisitors)
-        const durGrowth = calcGrowth(avgDuration, prevAvgDuration)
+        const pvGrowth = calcGrowth(current.pageviews, previous.pageviews)
+        const visGrowth = calcGrowth(current.visitors, previous.visitors)
+        const durGrowth = calcGrowth(Number(current.avg_duration), Number(previous.avg_duration))
         const bounceDiff = bounceRate - prevBounceRate
 
         const kpiCards = [
             {
                 label: 'Total Pengunjung',
-                value: uniqueVisitors.toLocaleString('id-ID'),
+                value: current.visitors.toLocaleString('id-ID'),
                 change: visGrowth.label,
                 isPositive: visGrowth.isPositive,
                 icon: Users,
@@ -183,7 +126,7 @@ export default function AdminAnalyticsPage() {
             },
             {
                 label: 'Total Tayangan',
-                value: totalPageviews.toLocaleString('id-ID'),
+                value: current.pageviews.toLocaleString('id-ID'),
                 change: pvGrowth.label,
                 isPositive: pvGrowth.isPositive,
                 icon: Eye,
@@ -191,11 +134,11 @@ export default function AdminAnalyticsPage() {
             },
             {
                 label: 'Rata-Rata Sesi',
-                value: formatDuration(avgDuration),
+                value: formatDuration(Number(current.avg_duration)),
                 change: durGrowth.label,
                 isPositive: durGrowth.isPositive,
                 icon: Clock,
-                sub: 'Durasi Kunjungan',
+                sub: 'Durasi per Halaman',
             },
             {
                 label: 'Rasio Pantulan',
@@ -207,114 +150,47 @@ export default function AdminAnalyticsPage() {
             },
         ]
 
-        const chartDays: { day: string; visitors: number; pageviews: number }[] = []
-        for (let i = 6; i >= 0; i--) {
-            const d = new Date()
-            d.setDate(d.getDate() - i)
-            const dateKey = d.toISOString().split('T')[0]
-            const dayName = HARI_ID[d.getDay()]
-
-            const dayRows = viewsData.filter((r) => r.created_at.startsWith(dateKey))
-            const dayVisitors = new Set(dayRows.map((r) => r.visitor_id)).size
-
-            chartDays.push({
-                day: dayName,
-                visitors: dayVisitors,
-                pageviews: dayRows.length,
-            })
-        }
-
+        // Grafik: 7 hari terakhir dari deret harian (WIB) yang dihitung database.
+        const chartDays = (report?.daily ?? []).slice(-7).map((d) => ({
+            // d.date = tanggal kalender WIB (YYYY-MM-DD); siang UTC aman dari pergeseran hari.
+            day: HARI_ID[new Date(`${d.date}T12:00:00Z`).getUTCDay()],
+            visitors: Number(d.visitors),
+            pageviews: Number(d.pageviews),
+        }))
         const maxChartVal = Math.max(10, ...chartDays.map((d) => Math.max(d.pageviews, d.visitors)))
 
-        const externalRows = currentRows.filter((r) => r.referrer !== 'Navigasi Internal Portal')
-        const sourceBase = externalRows.length > 0 ? externalRows : currentRows
-        const sourceMap = new Map<string, number>()
-
-        sourceBase.forEach((r) => {
-            const key = r.referrer || 'Akses Langsung (Direct URL)'
-            sourceMap.set(key, (sourceMap.get(key) || 0) + 1)
-        })
-
+        const referrers = report?.referrers ?? []
+        const referrerTotal = referrers.reduce((sum, r) => sum + Number(r.visits), 0)
         const colors = ['bg-blue-600', 'bg-indigo-500', 'bg-sky-500', 'bg-slate-400']
-        const trafficSources = Array.from(sourceMap.entries())
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 4)
-            .map(([name, count], idx) => ({
-                name,
-                visits: count.toLocaleString('id-ID'),
-                percentage: sourceBase.length > 0 ? Math.round((count / sourceBase.length) * 100) : 0,
-                color: colors[idx % colors.length],
-            }))
+        const trafficSources = referrers.slice(0, 4).map((r, idx) => ({
+            name: r.name,
+            visits: Number(r.visits).toLocaleString('id-ID'),
+            percentage: referrerTotal > 0 ? Math.round((Number(r.visits) / referrerTotal) * 100) : 0,
+            color: colors[idx % colors.length],
+        }))
 
-        let mobileCount = 0
-        let desktopCount = 0
-        let tabletCount = 0
-
-        currentRows.forEach((r) => {
-            if (r.device === 'Desktop / PC') desktopCount++
-            else if (r.device === 'Tablet / iPad') tabletCount++
-            else mobileCount++
-        })
-
-        const totalDev = currentRows.length
+        const deviceCounts = report?.devices ?? {}
+        const mobileCount = Number(deviceCounts['Mobile'] ?? 0)
+        const desktopCount = Number(deviceCounts['Desktop / PC'] ?? 0)
+        const tabletCount = Number(deviceCounts['Tablet / iPad'] ?? 0)
+        const totalDev = mobileCount + desktopCount + tabletCount
         const devices = {
             mobile: totalDev > 0 ? Math.round((mobileCount / totalDev) * 100) : 0,
             desktop: totalDev > 0 ? Math.round((desktopCount / totalDev) * 100) : 0,
             tablet: totalDev > 0 ? Math.round((tabletCount / totalDev) * 100) : 0,
         }
 
-        const pageMap = new Map<string, { title: string; category: string; current: number; prev: number }>()
-
-        currentRows.forEach((r) => {
-            const key = r.path
-            const existing = pageMap.get(key) || {
-                title: r.page_title || r.path,
-                category: r.category || 'Halaman Publik',
-                current: 0,
-                prev: 0,
-            }
-            existing.current++
-            pageMap.set(key, existing)
-        })
-
-        prevRows.forEach((r) => {
-            const existing = pageMap.get(r.path)
-            if (existing) existing.prev++
-        })
-
-        const trackedPages = Array.from(pageMap.values()).map((item) => {
-            const g = calcGrowth(item.current, item.prev)
+        const topContents = (report?.pages ?? []).slice(0, 7).map((page) => {
+            const g = calcGrowth(Number(page.current), Number(page.previous))
             return {
-                title: item.title,
-                category: item.category,
-                viewsCount: item.current,
-                views: item.current.toLocaleString('id-ID'),
+                title: page.title || page.path,
+                category: page.category || 'Halaman Publik',
+                viewsCount: Number(page.current),
+                views: Number(page.current).toLocaleString('id-ID'),
                 growth: g.label,
                 isPositive: g.isPositive,
             }
         })
-
-        const beritaItems = topBerita.map((b) => ({
-            title: b.title,
-            category: b.category || 'Berita',
-            viewsCount: b.views || 0,
-            views: (b.views || 0).toLocaleString('id-ID'),
-            growth: 'Artikel',
-            isPositive: true,
-        }))
-
-        const eventItems = recentEvents.map((e) => ({
-            title: e.title,
-            category: e.category || 'Agenda Event',
-            viewsCount: 1,
-            views: '1',
-            growth: e.status || 'Agenda',
-            isPositive: true,
-        }))
-
-        const topContents = [...trackedPages, ...beritaItems, ...eventItems]
-            .sort((a, b) => b.viewsCount - a.viewsCount)
-            .slice(0, 7)
 
         return {
             kpiCards,
@@ -324,32 +200,21 @@ export default function AdminAnalyticsPage() {
             devices,
             topContents,
         }
-    }, [viewsData, topBerita, recentEvents, daysCount])
+    }, [report])
 
     const handleExportReport = () => {
-        const lines: string[] = [
-            `LAPORAN TRAFIK & PERFORMA PORTAL HIMATIFA (${daysCount} HARI TERAKHIR)`,
-            '',
-            'RINGKASAN METRIK,NILAI,PERTUMBUHAN',
-            ...analytics.kpiCards.map((c) => `"${c.label}","${c.value}","${c.change}"`),
-            '',
-            'SUMBER TRAFIK,KUNJUNGAN,PERSENTASE',
-            ...analytics.trafficSources.map((s) => `"${s.name}","${s.visits}","${s.percentage}%"`),
-            '',
-            'KONTEN & HALAMAN TERPOPULER,KATEGORI,TOTAL VIEWS',
-            ...analytics.topContents.map(
-                (item) => `"${item.title.replace(/"/g, '""')}","${item.category}","${item.views}"`
-            ),
-        ]
-
-        const csvContent = 'data:text/csv;charset=utf-8,' + lines.join('\n')
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `laporan-analitik-himatifa-${timeRange}-${new Date().toISOString().split('T')[0]}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        downloadCsv(`laporan-analitik-himatifa-${timeRange}-${todayStamp()}.csv`, [
+            [`LAPORAN TRAFIK & PERFORMA PORTAL HIMATIFA (${daysCount} HARI TERAKHIR)`],
+            [],
+            ['RINGKASAN METRIK', 'NILAI', 'PERTUMBUHAN'],
+            ...analytics.kpiCards.map((c) => [c.label, c.value, c.change]),
+            [],
+            ['SUMBER TRAFIK', 'KUNJUNGAN', 'PERSENTASE'],
+            ...analytics.trafficSources.map((s) => [s.name, s.visits, `${s.percentage}%`]),
+            [],
+            ['KONTEN & HALAMAN TERPOPULER', 'KATEGORI', 'TOTAL VIEWS'],
+            ...analytics.topContents.map((item) => [item.title, item.category, item.views]),
+        ])
     }
 
     return (
@@ -365,7 +230,7 @@ export default function AdminAnalyticsPage() {
                         Performa & Trafik Situs
                     </h1>
                     <p className="mt-1 text-xs sm:text-sm text-slate-500">
-                        Pantau statistik kunjungan real-time, sumber rujukan (Instagram/Google), dan jangkauan konten HIMATIFA.
+                        Statistik kunjungan halaman publik (first-party, tanpa cookie), sumber rujukan, dan konten terpopuler HIMATIFA.
                     </p>
                 </div>
 
@@ -400,6 +265,19 @@ export default function AdminAnalyticsPage() {
                     </button>
                 </div>
             </div>
+
+            {loadError && (
+                <p role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+                    {loadError}
+                </p>
+            )}
+
+            {!isLoading && !loadError && report && report.current.pageviews === 0 && (
+                <p className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs font-medium text-blue-800">
+                    Belum ada kunjungan tercatat pada periode ini. Pencatatan berjalan otomatis untuk halaman publik
+                    (tanpa cookie; pengunjung dengan Do Not Track / GPC tidak dicatat).
+                </p>
+            )}
 
             {isLoading ? (
                 <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-20 text-slate-500">

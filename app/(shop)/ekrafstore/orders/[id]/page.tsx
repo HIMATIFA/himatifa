@@ -1,10 +1,11 @@
 'use client'
 
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useParams } from 'next/navigation'
-import { createBrowserClient } from '@supabase/ssr'
+import { QRCodeCanvas } from 'qrcode.react'
+import { getOrderAction, uploadPaymentProofAction } from '@/app/actions/ekraf'
 import {
     ArrowLeft,
     Check,
@@ -47,13 +48,38 @@ interface OrderData {
     grandTotal: number
     createdAt: string
     dbStatus?: 'Diproses' | 'Selesai' | 'Batal'
+    proofUploadedAt?: string | null
+    expiresAt?: string
+    qris?: { payload: string; merchantName: string; merchantCity: string; nmid: string | null } | null
 }
 
 const bankAccounts: Record<string, { name: string; number: string; holder: string }> = {
     seabank: { name: 'SeaBank', number: '087762728979', holder: 'HIMATIFA PREMIUM SERVICES' },
-    dana: { name: 'DANA E-Wallet', number: '087762728979', holder: 'HIMATIFA PREMIUM SERVICES' },
-    bsi: { name: 'Bank Syariah Indonesia (BSI)', number: '7123456789', holder: 'HIMATIFA UMSURA' },
-    bca: { name: 'Bank BCA', number: '8012345678', holder: 'HIMATIFA UMSURA' }
+    dana: { name: 'DANA E-Wallet', number: '087762728979', holder: 'HIMATIFA PREMIUM SERVICES' }
+}
+
+const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const MISSING_TOKEN = 'missing-token'
+const POLL_INTERVAL_MS = 20_000
+const PROOF_ACCEPT = 'image/jpeg,image/png,image/webp,application/pdf'
+const PROOF_MAX_BYTES = 4 * 1024 * 1024
+
+type StoredOrder = Partial<OrderData> & { token?: string }
+
+function readStoredOrder(code: string): StoredOrder | null {
+    try {
+        const raw = localStorage.getItem(`himatifa_order_${code}`)
+        const parsed = raw ? (JSON.parse(raw) as unknown) : null
+        return parsed && typeof parsed === 'object' ? (parsed as StoredOrder) : null
+    } catch {
+        return null
+    }
+}
+
+function toDisplayMethod(kind: 'qris' | 'seabank' | 'dana' | 'cod'): { method: PaymentMethod; bank: string } {
+    if (kind === 'dana') return { method: 'transfer', bank: 'dana' }
+    if (kind === 'seabank') return { method: 'transfer', bank: 'seabank' }
+    return { method: kind, bank: 'seabank' }
 }
 
 export default function OrderDetailPage() {
@@ -77,102 +103,100 @@ export default function OrderDetailPage() {
     const [isCheckingPayment, setIsCheckingPayment] = useState(false)
     const [paymentVerified, setPaymentVerified] = useState(false)
     const [isUploaded, setIsUploaded] = useState(false)
+    const [isUploading, setIsUploading] = useState(false)
+    const [uploadError, setUploadError] = useState<string | null>(null)
 
-    const supabase = useMemo(
-        () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
-        []
-    )
+    const [token, setToken] = useState<string | null>(null)
+    const [tokenResolved, setTokenResolved] = useState(false)
+    const [lookupError, setLookupError] = useState<string | null>(null)
+    const terminalRef = useRef(false)
+    const qrCanvasRef = useRef<HTMLCanvasElement>(null)
 
-    const fetchOrderFromDb = async () => {
-        if (!orderId) return
-
-        let localParsed: OrderData | null = null
-        const savedOrder = localStorage.getItem(`himatifa_order_${rawId}`) || localStorage.getItem(`himatifa_order_${orderId}`)
-        if (savedOrder) {
-            try {
-                localParsed = JSON.parse(savedOrder)
-            } catch {
-                localParsed = null
-            }
-        }
-
-        const { data: dbRows, error } = await supabase
-            .from('ekraf_orders')
-            .select('*')
-            .ilike('order_code', `${orderId}%`)
-            .order('created_at', { ascending: true })
-
-        if (!error && dbRows && dbRows.length > 0) {
-            const first = dbRows[0]
-            const mappedItems: OrderItem[] = dbRows.map((r) => ({
-                id: r.id,
-                name: r.product_name,
-                price: Number(r.unit_price),
-                qty: Number(r.qty)
-            }))
-
-            const totalAdmin = dbRows.reduce((s, r) => s + Number(r.admin_fee || 0), 0)
-            const totalGrand = dbRows.reduce((s, r) => s + Number(r.total_price || 0), 0)
-            const totalBase = Math.max(0, totalGrand - totalAdmin)
-
-            const inferredMethod: PaymentMethod =
-                first.payment_method === 'Tunai / QRIS' ? 'qris' : 'transfer'
-            const inferredBank = first.payment_method === 'DANA' ? 'dana' : 'seabank'
-
-            setOrderData({
-                orderId,
-                customerName: first.customer_name,
-                customerPhone: first.customer_contact || '-',
-                customerEmail: first.customer_email || localParsed?.customerEmail || '-',
-                paymentMethod: localParsed?.paymentMethod || inferredMethod,
-                selectedBank: localParsed?.selectedBank || inferredBank,
-                items: mappedItems,
-                baseTotal: totalBase,
-                adminFee: totalAdmin,
-                grandTotal: totalGrand,
-                createdAt: first.created_at,
-                dbStatus: first.status
-            })
-
-            if (first.status === 'Selesai') {
-                setPaymentVerified(true)
-            } else if (first.status === 'Batal') {
-                setIsExpired(true)
-            }
-        } else if (localParsed) {
-            setOrderData(localParsed)
-        }
-
-        setIsLoadingOrder(false)
-    }
-
+    // Token pelacakan ada di fragment URL (#t=...): tidak pernah dikirim ke server sebagai
+    // bagian URL, tidak tercatat di log akses, dan tidak bocor lewat header Referer.
     useEffect(() => {
         if (!orderId) return
-
-        fetchOrderFromDb()
-
-        const channel = supabase
-            .channel(`order-status-${orderId}`)
-            .on(
-                'postgres_changes',
-                { event: 'UPDATE', schema: 'public', table: 'ekraf_orders' },
-                () => fetchOrderFromDb()
-            )
-            .subscribe()
-
-        return () => {
-            supabase.removeChannel(channel)
+        const fromHash = new URLSearchParams(window.location.hash.slice(1)).get('t')
+        const stored = readStoredOrder(orderId)
+        const candidate =
+            fromHash && TOKEN_PATTERN.test(fromHash)
+                ? fromHash.toLowerCase()
+                : stored?.token && TOKEN_PATTERN.test(stored.token)
+                    ? stored.token
+                    : null
+        if (fromHash && candidate) {
+            try {
+                localStorage.setItem(`himatifa_order_${orderId}`, JSON.stringify({ ...(stored ?? {}), orderId, token: candidate }))
+            } catch {
+                // Penyimpanan lokal hanya untuk kemudahan membuka ulang di perangkat yang sama.
+            }
         }
-    }, [orderId, supabase])
+        setToken(candidate)
+        setTokenResolved(true)
+    }, [orderId])
+
+    const fetchOrder = useCallback(async () => {
+        if (!orderId) return
+        const stored = readStoredOrder(orderId)
+        const localFallback = stored?.items ? (stored as OrderData) : null
+
+        if (!token) {
+            setOrderData(localFallback)
+            setLookupError(MISSING_TOKEN)
+            setIsLoadingOrder(false)
+            return
+        }
+
+        const result = await getOrderAction(orderId, token)
+        if (result.ok) {
+            const order = result.order
+            // Metode bayar selalu dari server (localStorage bisa usang/diubah pengguna).
+            const display = toDisplayMethod(order.paymentKind)
+            setOrderData({
+                orderId,
+                customerName: order.customerName,
+                customerPhone: order.customerPhoneMasked,
+                customerEmail: order.customerEmailMasked,
+                paymentMethod: display.method,
+                selectedBank: display.bank,
+                items: order.items,
+                baseTotal: order.baseTotal,
+                adminFee: order.adminFee,
+                grandTotal: order.grandTotal,
+                createdAt: order.createdAt,
+                dbStatus: order.status,
+                proofUploadedAt: order.proofUploadedAt,
+                expiresAt: order.expiresAt,
+                qris: order.qris
+            })
+            setLookupError(null)
+            terminalRef.current = order.status !== 'Diproses'
+            setPaymentVerified(order.status === 'Selesai')
+            if (order.status === 'Batal') setIsExpired(true)
+            if (order.proofUploadedAt) setIsUploaded(true)
+        } else {
+            setLookupError(result.error)
+            setOrderData((prev) => prev ?? localFallback)
+        }
+        setIsLoadingOrder(false)
+    }, [orderId, token])
+
+    useEffect(() => {
+        if (!tokenResolved) return
+        fetchOrder()
+        if (!token) return
+        // Polling ringan via server (bukan realtime anon) agar data pesanan tidak bisa disadap.
+        const interval = setInterval(() => {
+            if (!terminalRef.current && document.visibilityState === 'visible') fetchOrder()
+        }, POLL_INTERVAL_MS)
+        return () => clearInterval(interval)
+    }, [tokenResolved, token, fetchOrder])
 
     useEffect(() => {
         const createdAt = orderData?.createdAt ? new Date(orderData.createdAt).getTime() : Date.now()
         const twentyFourHours = 24 * 60 * 60 * 1000
-        const expiryTime = createdAt + twentyFourHours
+        const serverExpiry = orderData?.expiresAt ? new Date(orderData.expiresAt).getTime() : NaN
+        const expiryTime = Number.isFinite(serverExpiry) ? serverExpiry : createdAt + twentyFourHours
 
         const updateTimer = () => {
             if (orderData?.dbStatus === 'Batal') {
@@ -234,20 +258,99 @@ export default function OrderDetailPage() {
         }
     }
 
+    const handleDownloadQris = () => {
+        const canvas = qrCanvasRef.current
+        if (!canvas) return
+        const link = document.createElement('a')
+        link.href = canvas.toDataURL('image/png')
+        link.download = `QRIS_HIMATIFA_${orderId}_Rp${grandTotal}.png`
+        link.click()
+    }
+
     const handleCheckPayment = async () => {
         setIsCheckingPayment(true)
-        await fetchOrderFromDb()
+        await fetchOrder()
         setTimeout(() => {
             setIsCheckingPayment(false)
         }, 600)
     }
 
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0]
-        if (file) {
-            setIsUploaded(true)
+        e.target.value = ''
+        if (!file || !token) return
+        if (file.size > PROOF_MAX_BYTES) {
+            setUploadError('Ukuran file maksimal 4 MB.')
+            return
         }
+        setIsUploading(true)
+        setUploadError(null)
+        const formData = new FormData()
+        formData.set('orderCode', orderId)
+        formData.set('token', token)
+        formData.set('file', file)
+        const result = await uploadPaymentProofAction(formData)
+        setIsUploading(false)
+        if (!result.ok) {
+            setUploadError(result.error)
+            return
+        }
+        setIsUploaded(true)
+        setOrderData((prev) => (prev ? { ...prev, proofUploadedAt: result.uploadedAt } : prev))
     }
+
+    const proofUploadSection = (
+        <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4">
+            <p className="text-xs font-bold text-white mb-1.5 flex items-center gap-1.5">
+                <Upload className="size-3.5 text-blue-400" />
+                <span>Unggah Bukti Pembayaran</span>
+            </p>
+            <p className="text-[11px] text-slate-400 mb-3">
+                Bukti disimpan privat dan hanya dapat dilihat Admin Ekraf untuk verifikasi.
+            </p>
+
+            <label
+                className={`flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-4 text-center transition ${
+                    token && !isUploading ? 'cursor-pointer hover:border-blue-500' : 'cursor-not-allowed opacity-60'
+                }`}
+            >
+                <input
+                    type="file"
+                    accept={PROOF_ACCEPT}
+                    onChange={handleFileUpload}
+                    disabled={!token || isUploading}
+                    className="hidden"
+                />
+                {isUploading ? (
+                    <div className="flex items-center gap-2 text-blue-300 text-xs font-bold">
+                        <Loader2 className="size-4 animate-spin" />
+                        <span>Mengunggah bukti pembayaran...</span>
+                    </div>
+                ) : isUploaded ? (
+                    <div className="flex flex-col items-center gap-1 text-emerald-400 text-xs font-bold">
+                        <span className="flex items-center gap-2">
+                            <CheckCircle2 className="size-4" />
+                            Bukti pembayaran terkirim ke Admin Ekraf
+                        </span>
+                        <span className="text-[10px] font-medium text-slate-400">Klik untuk mengganti file</span>
+                    </div>
+                ) : (
+                    <>
+                        <Upload className="size-5 text-slate-400 mb-1" />
+                        <span className="text-xs font-semibold text-slate-300">
+                            {token ? 'Pilih file bukti pembayaran' : 'Buka dari tautan pesanan untuk mengunggah'}
+                        </span>
+                        <span className="text-[10px] text-slate-500">Maks. 4 MB (JPG, PNG, WEBP, PDF)</span>
+                    </>
+                )}
+            </label>
+            {uploadError && (
+                <p role="alert" className="mt-2 text-[11px] font-semibold text-red-400">
+                    {uploadError}
+                </p>
+            )}
+        </div>
+    )
 
     if (isLoadingOrder) {
         return (
@@ -255,6 +358,39 @@ export default function OrderDetailPage() {
                 <Loader2 className="size-7 animate-spin text-blue-600" />
                 <p className="text-xs font-semibold">Memuat detail pesanan {orderId}...</p>
             </div>
+        )
+    }
+
+    if (!orderData) {
+        return (
+            <main className="min-h-screen bg-slate-50 flex items-center justify-center px-4">
+                <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 text-center shadow-sm">
+                    <AlertTriangle className="mx-auto size-8 text-amber-500" />
+                    <h1 className="mt-3 text-lg font-bold text-slate-900">Pesanan tidak dapat ditampilkan</h1>
+                    <p className="mt-2 text-xs leading-relaxed text-slate-500">
+                        {lookupError && lookupError !== MISSING_TOKEN
+                            ? lookupError
+                            : 'Tautan pelacakan tidak lengkap. Gunakan tautan yang muncul setelah checkout, atau hubungi Admin Ekraf dengan menyebutkan kode pesanan.'}
+                    </p>
+                    <p className="mt-3 font-mono text-xs font-bold text-slate-700">{orderId}</p>
+                    <div className="mt-5 flex flex-col gap-2">
+                        <a
+                            href={`https://wa.me/6287762728979?text=${encodeURIComponent(`Halo Admin Ekraf HIMATIFA, saya ingin menanyakan status pesanan ${orderId}.`)}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
+                        >
+                            <MessageCircle className="size-4" /> Hubungi Admin via WhatsApp
+                        </a>
+                        <Link
+                            href="/ekrafstore"
+                            className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                        >
+                            <ArrowLeft className="size-4" /> Kembali ke Katalog
+                        </Link>
+                    </div>
+                </div>
+            </main>
         )
     }
 
@@ -292,6 +428,17 @@ export default function OrderDetailPage() {
             </header>
 
             <div className="mx-auto max-w-5xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10 mb-16">
+                {lookupError && (
+                    <div className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-800">
+                        <AlertTriangle className="size-4 shrink-0 mt-0.5 text-amber-600" />
+                        <p className="font-medium leading-relaxed">
+                            {lookupError === MISSING_TOKEN
+                                ? 'Data di bawah berasal dari perangkat ini dan belum terverifikasi server. Buka pesanan lewat tautan lengkap yang muncul setelah checkout untuk melihat status terbaru & mengunggah bukti bayar.'
+                                : `${lookupError} Data di bawah mungkin belum yang terbaru.`}
+                        </p>
+                    </div>
+                )}
+
                 <div
                     className={`mb-6 overflow-hidden rounded-3xl border p-5 sm:p-7 lg:p-8 shadow-xs transition-colors ${
                         paymentVerified
@@ -309,7 +456,7 @@ export default function OrderDetailPage() {
                                 </span>
                                 <span className="rounded-md bg-blue-100 text-blue-700 px-2.5 py-0.5 text-[10px] font-bold uppercase">
                                     {activePaymentMethod === 'qris'
-                                        ? 'QRIS Otomatis'
+                                        ? 'QRIS Dinamis'
                                         : activePaymentMethod === 'transfer'
                                             ? activeBank.name
                                             : 'COD Sekre'}
@@ -545,8 +692,8 @@ export default function OrderDetailPage() {
                                 {activePaymentMethod === 'qris' && (
                                     <div className="flex flex-col items-center text-center">
                                         <p className="text-xs text-slate-300 mb-4 leading-relaxed">
-                                            Scan QRIS berikut dari aplikasi E-Wallet (GoPay, OVO, Dana, ShopeePay) atau
-                                            Mobile Banking:
+                                            Scan dari aplikasi e-wallet (GoPay, OVO, DANA, ShopeePay, LinkAja) atau
+                                            mobile banking. Nominal <strong className="text-white">sudah terisi otomatis</strong>.
                                         </p>
 
                                         <div className="w-full max-w-[280px] rounded-2xl bg-white p-4 shadow-lg text-slate-900">
@@ -556,7 +703,7 @@ export default function OrderDetailPage() {
                                                         QRIS
                                                     </span>
                                                     <span className="text-[9px] text-slate-400 font-bold block">
-                                                        PEMBAYARAN DIGITAL
+                                                        {orderData.qris ? 'DINAMIS · NOMINAL PAS' : 'STATIS · ISI NOMINAL MANUAL'}
                                                     </span>
                                                 </div>
                                                 <span className="text-[10px] font-black text-rose-600 bg-rose-50 border border-rose-200 px-1.5 py-0.2 rounded">
@@ -565,23 +712,35 @@ export default function OrderDetailPage() {
                                             </div>
 
                                             <div className="text-center mb-2">
-                                                <p className="text-xs font-extrabold text-slate-900">
-                                                    HIMATIFA - EKRAF STORE
+                                                <p className="text-xs font-extrabold uppercase text-slate-900">
+                                                    {orderData.qris?.merchantName || 'himatifa'} · {orderData.qris?.merchantCity || 'SURABAYA'}
                                                 </p>
                                                 <p className="text-[9px] font-mono text-slate-400">
-                                                    NMID: ID1026574233668
+                                                    NMID: {orderData.qris?.nmid || 'ID1026574233668'}
                                                 </p>
                                             </div>
 
                                             <div className="relative aspect-square w-full rounded-xl overflow-hidden bg-white border border-slate-200 p-2 flex items-center justify-center">
-                                                <Image
-                                                    src="/qris.png"
-                                                    alt="Generated QRIS HIMATIFA"
-                                                    width={220}
-                                                    height={220}
-                                                    className="size-full object-contain"
-                                                    priority
-                                                />
+                                                {orderData.qris ? (
+                                                    <QRCodeCanvas
+                                                        ref={qrCanvasRef}
+                                                        value={orderData.qris.payload}
+                                                        size={512}
+                                                        level="M"
+                                                        marginSize={2}
+                                                        title={`QRIS HIMATIFA pesanan ${orderId} sebesar Rp ${grandTotal.toLocaleString('id-ID')}`}
+                                                        className="size-full"
+                                                        data-testid="qris-dynamic"
+                                                    />
+                                                ) : (
+                                                    <Image
+                                                        src="/qris.png"
+                                                        alt="QRIS statis HIMATIFA"
+                                                        width={220}
+                                                        height={220}
+                                                        className="size-full object-contain"
+                                                    />
+                                                )}
                                             </div>
 
                                             <div className="mt-2.5 rounded-lg bg-slate-50 border border-slate-200 py-1.5 px-2">
@@ -594,15 +753,33 @@ export default function OrderDetailPage() {
                                             </div>
                                         </div>
 
+                                        {!orderData.qris && (
+                                            <p className="mt-3 rounded-xl border border-amber-800/60 bg-amber-950/40 px-3 py-2 text-[11px] text-amber-200">
+                                                QRIS bernominal otomatis sedang tidak tersedia. Masukkan nominal{' '}
+                                                <strong>Rp {grandTotal.toLocaleString('id-ID')}</strong> secara manual saat membayar.
+                                            </p>
+                                        )}
+
                                         <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                                            <a
-                                                href="/qris.png"
-                                                download={`QRIS_HIMATIFA_${orderId}.png`}
-                                                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition"
-                                            >
-                                                <Download className="size-3.5 text-blue-400" />
-                                                <span>Unduh Kode QR</span>
-                                            </a>
+                                            {orderData.qris ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={handleDownloadQris}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition cursor-pointer"
+                                                >
+                                                    <Download className="size-3.5 text-blue-400" />
+                                                    <span>Unduh Kode QR</span>
+                                                </button>
+                                            ) : (
+                                                <a
+                                                    href="/qris.png"
+                                                    download={`QRIS_HIMATIFA_${orderId}.png`}
+                                                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition"
+                                                >
+                                                    <Download className="size-3.5 text-blue-400" />
+                                                    <span>Unduh Kode QR</span>
+                                                </a>
+                                            )}
                                             <button
                                                 onClick={handleCheckPayment}
                                                 disabled={isCheckingPayment}
@@ -616,6 +793,13 @@ export default function OrderDetailPage() {
                                                 <span>Refresh Status</span>
                                             </button>
                                         </div>
+
+                                        <p className="mt-3 text-[11px] leading-relaxed text-slate-400">
+                                            Pastikan nama merchant <strong className="text-slate-200">HIMATIFA</strong> muncul di aplikasi
+                                            sebelum membayar. Setelah berhasil, unggah tangkapan layar bukti bayar di bawah.
+                                        </p>
+
+                                        <div className="mt-4 w-full text-left">{proofUploadSection}</div>
                                     </div>
                                 )}
 
@@ -660,40 +844,7 @@ export default function OrderDetailPage() {
                                             </p>
                                         </div>
 
-                                        <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950 p-4">
-                                            <p className="text-xs font-bold text-white mb-1.5 flex items-center gap-1.5">
-                                                <Upload className="size-3.5 text-blue-400" />
-                                                <span>Lampirkan Bukti Transfer (Opsional):</span>
-                                            </p>
-                                            <p className="text-[11px] text-slate-400 mb-3">
-                                                Pilih bukti transfer sebelum klik konfirmasi via WhatsApp.
-                                            </p>
-
-                                            <label className="flex flex-col items-center justify-center rounded-xl border border-dashed border-slate-700 bg-slate-900/60 p-4 text-center cursor-pointer hover:border-blue-500 transition">
-                                                <input
-                                                    type="file"
-                                                    accept="image/*"
-                                                    onChange={handleFileUpload}
-                                                    className="hidden"
-                                                />
-                                                {isUploaded ? (
-                                                    <div className="flex items-center gap-2 text-emerald-400 text-xs font-bold">
-                                                        <CheckCircle2 className="size-4" />
-                                                        <span>Bukti transfer siap dikirim!</span>
-                                                    </div>
-                                                ) : (
-                                                    <>
-                                                        <Upload className="size-5 text-slate-400 mb-1" />
-                                                        <span className="text-xs font-semibold text-slate-300">
-                                                            Pilih file gambar struk bayar
-                                                        </span>
-                                                        <span className="text-[10px] text-slate-500">
-                                                            Maks. 5 MB (JPG, PNG)
-                                                        </span>
-                                                    </>
-                                                )}
-                                            </label>
-                                        </div>
+                                        <div className="mt-4">{proofUploadSection}</div>
                                     </div>
                                 )}
 
@@ -718,9 +869,13 @@ export default function OrderDetailPage() {
                                         href={`https://wa.me/6287762728979?text=${encodeURIComponent(
                                             `Halo Admin Ekraf HIMATIFA, saya sudah melakukan pembayaran untuk pesanan ${orderId} atas nama ${
                                                 orderData?.customerName || 'Mahasiswa'
-                                            } sebesar Rp ${grandTotal.toLocaleString('id-ID')} via ${activePaymentMethod.toUpperCase()} (${
-                                                activeBank.name
-                                            }). Mohon segera diproses ya kak!`
+                                            } sebesar Rp ${grandTotal.toLocaleString('id-ID')} via ${
+                                                activePaymentMethod === 'qris'
+                                                    ? 'QRIS'
+                                                    : activePaymentMethod === 'transfer'
+                                                        ? activeBank.name
+                                                        : 'tunai di sekre'
+                                            }. Mohon segera diproses ya kak!`
                                         )}`}
                                         target="_blank"
                                         rel="noreferrer"

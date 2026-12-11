@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Semua action di-pin ke commit SHA (anti supply-chain attack via tag yang dipindah).
+# Dependabot (.github/dependabot.yml) memperbarui SHA + komentar versinya tiap minggu.
+jobs:
+  verify:
+    name: Typecheck · Lint · Test · Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Versi pnpm diambil dari field `packageManager` di package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      # Node 24 = runtime produksi (lihat `engines` di package.json).
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # `next typegen` (di dalam skrip) membuat tipe route & next-env.d.ts dulu:
+      # checkout bersih tidak punya folder .next.
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Unit test + uji RLS database (PGlite)
+        run: pnpm test:all
+
+      - name: Build produksi
+        run: pnpm build
+        env:
+          # Placeholder: alamat lokal tanpa server → query saat build gagal seketika
+          # (ditangani aplikasi), tidak menunggu timeout. Build tidak butuh Supabase.
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key

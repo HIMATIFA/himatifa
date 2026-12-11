@@ -26,28 +26,7 @@ export const metadata: Metadata = {
     },
 }
 
-const jsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'CollectionPage',
-    name: 'Berita & Artikel HIMATIFA UMSURA',
-    description:
-        'Kumpulan berita terbaru, artikel teknologi, liputan kegiatan, dan prestasi mahasiswa Informatika UMSURA.',
-    url: 'https://himatifa.or.id/news',
-    isPartOf: {
-        '@type': 'WebSite',
-        name: 'HIMATIFA UMSURA',
-        url: 'https://himatifa.or.id',
-    },
-}
-
+// JSON-LD halaman daftar ada di page.tsx; halaman detail punya NewsArticle sendiri.
 export default function NewsLayout({ children }: { children: React.ReactNode }) {
-    return (
-        <>
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-            />
-            {children}
-        </>
-    )
+    return children
 }

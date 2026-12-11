@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
 import {
     Users,
     FileText,
@@ -34,7 +34,8 @@ interface BeritaSummary {
 interface EventSummary {
     id: string
     title: string
-    category: string
+    /** Kolom `type` pada tabel agenda (kategori kegiatan). */
+    type: string | null
     date: string
     location?: string | null
     status: string
@@ -50,10 +51,9 @@ interface MemberSummary {
     created_at: string
 }
 
-interface PageViewSummary {
-    id: string
-    visitor_id: string
-    created_at: string
+interface TrafficSummary {
+    pageviews: number
+    visitors: number
 }
 
 interface FeedActivity {
@@ -100,16 +100,13 @@ export default function AdminDashboardPage() {
     const [beritaList, setBeritaList] = useState<BeritaSummary[]>([])
     const [eventList, setEventList] = useState<EventSummary[]>([])
     const [memberList, setMemberList] = useState<MemberSummary[]>([])
-    const [pageViews, setPageViews] = useState<PageViewSummary[]>([])
+    const [traffic, setTraffic] = useState<TrafficSummary>({ pageviews: 0, visitors: 0 })
     const [isLoading, setIsLoading] = useState(true)
     const [dbConnected, setDbConnected] = useState(true)
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
 
@@ -122,19 +119,17 @@ export default function AdminDashboardPage() {
                     .from('berita')
                     .select('id, title, category, status, views, created_at')
                     .order('created_at', { ascending: false }),
+                // Agenda dikelola di tabel `agenda` (sama dengan halaman Agenda & publik /events).
                 supabase
-                    .from('events')
-                    .select('id, title, category, date, location, status, created_at')
-                    .order('created_at', { ascending: false }),
+                    .from('agenda')
+                    .select('id, title, type, date, location, status, created_at')
+                    .order('date', { ascending: true }),
                 supabase
                     .from('bph_members')
                     .select('id, name, role, division, status, created_at')
                     .order('created_at', { ascending: false }),
-                supabase
-                    .from('page_views')
-                    .select('id, visitor_id, created_at')
-                    .order('created_at', { ascending: false })
-                    .limit(1000),
+                // Agregasi di database (tidak terpotong batas 1000 baris API).
+                supabase.rpc('get_site_analytics', { p_days: 30 }),
             ])
 
             if (beritaRes.error && eventsRes.error && membersRes.error) {
@@ -146,7 +141,10 @@ export default function AdminDashboardPage() {
             if (!beritaRes.error && beritaRes.data) setBeritaList(beritaRes.data as BeritaSummary[])
             if (!eventsRes.error && eventsRes.data) setEventList(eventsRes.data as EventSummary[])
             if (!membersRes.error && membersRes.data) setMemberList(membersRes.data as MemberSummary[])
-            if (!viewsRes.error && viewsRes.data) setPageViews(viewsRes.data as PageViewSummary[])
+            if (!viewsRes.error && viewsRes.data) {
+                const current = (viewsRes.data as { current?: TrafficSummary }).current
+                setTraffic({ pageviews: Number(current?.pageviews ?? 0), visitors: Number(current?.visitors ?? 0) })
+            }
 
             setIsLoading(false)
         }
@@ -158,12 +156,11 @@ export default function AdminDashboardPage() {
         const publishedBerita = beritaList.filter((b) => b.status === 'Published').length
         const draftBerita = beritaList.filter((b) => b.status !== 'Published').length
 
-        const artikelViews = beritaList.reduce((acc, b) => acc + (b.views || 0), 0)
-        const totalTayangan = pageViews.length + artikelViews
-        const uniqueVisitors = new Set(pageViews.map((v) => v.visitor_id)).size
+        const totalTayangan = traffic.pageviews
+        const uniqueVisitors = traffic.visitors
 
         const activeMembers = memberList.filter((m) => m.status === 'Aktif').length
-        const activeEvents = eventList.filter((e) => e.status !== 'Selesai').length
+        const activeEvents = eventList.filter((e) => e.status === 'Akan Datang' || e.status === 'Berlangsung').length
 
         return [
             {
@@ -180,7 +177,7 @@ export default function AdminDashboardPage() {
                 title: 'Total Tayangan Portal',
                 value: totalTayangan.toLocaleString('id-ID'),
                 trend: `${uniqueVisitors} Unik`,
-                subtext: 'Gabungan pageviews situs & baca berita',
+                subtext: '30 hari terakhir · halaman publik',
                 icon: Eye,
                 color: 'text-emerald-600',
                 bg: 'bg-emerald-50 border-emerald-100',
@@ -207,7 +204,7 @@ export default function AdminDashboardPage() {
                 href: '/admin/agenda',
             },
         ]
-    }, [beritaList, eventList, memberList, pageViews])
+    }, [beritaList, eventList, memberList, traffic])
 
     const recentActivities = useMemo<FeedActivity[]>(() => {
         const items: FeedActivity[] = []
@@ -225,14 +222,15 @@ export default function AdminDashboardPage() {
             })
         })
 
-        eventList.slice(0, 4).forEach((e) => {
+        const newestAgenda = [...eventList].sort((a, b) => b.created_at.localeCompare(a.created_at))
+        newestAgenda.slice(0, 4).forEach((e) => {
             items.push({
                 id: `event-${e.id}`,
                 avatar: 'AG',
                 user: 'Panitia & Pengurus',
                 action: 'menambahkan agenda kegiatan',
                 target: e.title,
-                role: e.category || 'Agenda',
+                role: e.type || 'Agenda',
                 time: timeAgo(e.created_at),
                 timestamp: new Date(e.created_at).getTime(),
             })
@@ -255,7 +253,7 @@ export default function AdminDashboardPage() {
     }, [beritaList, eventList, memberList])
 
     const upcomingEvents = useMemo(() => {
-        return eventList.filter((e) => e.status !== 'Selesai').slice(0, 4)
+        return eventList.filter((e) => e.status === 'Akan Datang' || e.status === 'Berlangsung').slice(0, 4)
     }, [eventList])
 
     return (

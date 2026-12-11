@@ -9,6 +9,7 @@ interface DashboardShellProps {
     userRole: UserRole
     userName?: string | null
     userEmail?: string | null
+    mfaEnrolled?: boolean
 }
 
 export default function DashboardShell({
@@ -16,6 +17,7 @@ export default function DashboardShell({
                                            userRole,
                                            userName,
                                            userEmail,
+                                           mfaEnrolled = false,
                                        }: DashboardShellProps) {
     const [isCollapsed, setIsCollapsed] = useState(false)
     const [isMobileOpen, setIsMobileOpen] = useState(false)
@@ -46,6 +48,7 @@ export default function DashboardShell({
                     userRole={userRole}
                     userName={userName}
                     userEmail={userEmail}
+                    mfaEnrolled={mfaEnrolled}
                 />
 
                 <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 scrollbar-thin">

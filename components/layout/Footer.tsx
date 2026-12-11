@@ -3,15 +3,36 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { MapPin, Mail, Phone, Copyright } from 'lucide-react'
-import { navLinks, socials } from '@/app/data'
+import type { IconType } from 'react-icons'
+import { FaGithub, FaInstagram, FaLinkedin, FaTiktok, FaYoutube } from 'react-icons/fa6'
+import { navLinks } from '@/app/data'
+import { phoneDigits, SOCIAL_KEYS, type SocialKey } from '@/lib/content/site-profile'
+import { useSiteProfile } from '@/lib/content/use-site-profile'
+
+const SOCIAL_META: Record<SocialKey, { label: string; icon: IconType }> = {
+    instagram: { label: 'Instagram', icon: FaInstagram },
+    linkedin: { label: 'LinkedIn', icon: FaLinkedin },
+    github: { label: 'GitHub', icon: FaGithub },
+    youtube: { label: 'YouTube', icon: FaYoutube },
+    tiktok: { label: 'TikTok', icon: FaTiktok },
+}
 
 export function Footer() {
+    const profile = useSiteProfile()
+    // Hanya tautan https yang tervalidasi (lihat siteProfileSchema & guard database).
+    const socials = SOCIAL_KEYS.filter((key) => profile.social[key].startsWith('https://')).map((key) => ({
+        key,
+        href: profile.social[key],
+        ...SOCIAL_META[key],
+    }))
+    const addressLines = profile.address.split('\n').filter(Boolean)
+
     return (
         <footer id="footer" className="relative bg-[#0a0f1d] border-t border-slate-800/80 px-4 sm:px-6 pt-16 pb-8 text-white lg:px-8 lg:pt-20">
             <div className="relative mx-auto max-w-7xl">
                 <div className="grid gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
                     <div className="lg:col-span-4 lg:pr-4">
-                        <Link href="/public" className="group inline-flex items-center gap-3 font-bold">
+                        <Link href="/" className="group inline-flex items-center gap-3 font-bold">
                             <div className="grid size-10 place-items-center rounded-xl border border-slate-800 bg-slate-900 p-1.5 transition-colors group-hover:border-blue-500/50">
                                 <Image
                                     src="/himatifa1.png"
@@ -27,13 +48,13 @@ export function Footer() {
                         </Link>
 
                         <p className="mt-4 text-xs sm:text-sm leading-relaxed text-slate-400 font-normal max-w-sm">
-                            Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya. Bertumbuh, berkolaborasi, dan menghadirkan dampak positif berkelanjutan.
+                            {profile.description}
                         </p>
 
                         <div className="mt-6 flex items-center gap-2.5">
-                            {socials.map(({ label, href, icon: Icon }) => (
+                            {socials.map(({ key, label, href, icon: Icon }) => (
                                 <Link
-                                    key={label}
+                                    key={key}
                                     aria-label={`${label} HIMATIFA`}
                                     href={href}
                                     target="_blank"
@@ -97,24 +118,27 @@ export function Footer() {
                                     <MapPin className="size-4" />
                                 </div>
                                 <span className="leading-relaxed">
-                                    Gedung F Lt. 3, Universitas Muhammadiyah Surabaya<br />
-                                    Jl. Sutorejo No.59, Surabaya 60113
+                                    {addressLines.map((line, idx) => (
+                                        <span key={idx} className="block">
+                                            {line}
+                                        </span>
+                                    ))}
                                 </span>
                             </li>
                             <li className="flex items-center gap-3">
                                 <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">
                                     <Mail className="size-4" />
                                 </div>
-                                <a href="mailto:himatifa@um-surabaya.ac.id" className="transition-colors hover:text-white">
-                                    himatifa@um-surabaya.ac.id
+                                <a href={`mailto:${profile.email}`} className="transition-colors hover:text-white">
+                                    {profile.email}
                                 </a>
                             </li>
                             <li className="flex items-center gap-3">
                                 <div className="grid size-8 shrink-0 place-items-center rounded-lg border border-slate-800 bg-slate-900 text-blue-400">
                                     <Phone className="size-4" />
                                 </div>
-                                <a href="tel:+6289601261250" className="transition-colors hover:text-white">
-                                    +62 896-0126-1250
+                                <a href={`tel:+${phoneDigits(profile.phone)}`} className="transition-colors hover:text-white">
+                                    {profile.phone}
                                 </a>
                             </li>
                         </ul>

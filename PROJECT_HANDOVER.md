@@ -4,6 +4,7 @@
 > **Tanggal audit:** 2026-12-09
 > **Commit yang diaudit:** `04eb09f` (`fix:bug deploy chatbot`) pada branch `main`, working tree bersih
 > **Remote:** `origin` → `github.com/HIMATIFA/himatifa`
+> **Pembaruan 2026-12-10:** temuan audit ini sudah ditindaklanjuti di branch `security/enterprise-hardening`. Lihat **[§0](#0-pembaruan-pasca-hardening-2026-12-10)** untuk status terkini, beserta [`SECURITY.md`](SECURITY.md) dan [`docs/SECURITY_RUNBOOK.md`](docs/SECURITY_RUNBOOK.md). Bagian lain mencerminkan kondisi **saat audit**, kecuali yang berlabel **[DIPERBARUI]**.
 > **Metode:** audit statis terhadap source code, konfigurasi, dependency, dan riwayat Git. Tidak ada kode yang dijalankan, tidak ada koneksi ke database/Supabase production, tidak ada pemanggilan layanan eksternal.
 
 ### Konvensi penandaan
@@ -16,12 +17,13 @@
 | **[BELUM TERVERIFIKASI]** | Memerlukan akses ke Supabase Dashboard, environment production, atau pengujian runtime. |
 | **[REKOMENDASI]** / **[PLANNED]** / **[PROPOSED]** | Saran atau rancangan, **bukan** kondisi saat ini. |
 
-> ⚠️ **Keterbatasan terbesar audit ini:** repository **tidak berisi schema database, migration, RLS policy, maupun definisi storage bucket** (folder `supabase/` hanya berisi `config.toml`). Seluruh dokumentasi database di bawah ini **direkonstruksi dari query di source code**, bukan dari schema aktual.
+> ⚠️ **Keterbatasan terbesar audit ini:** repository **tidak berisi schema database, migration, RLS policy, maupun definisi storage bucket** (folder `supabase/` hanya berisi `config.toml`). Seluruh dokumentasi database di bawah ini **direkonstruksi dari query di source code**, bukan dari schema aktual. *(Sudah ditangani: skema kini direkonstruksi menjadi migration di `supabase/migrations/`; lihat §0.)*
 
 ---
 
 ## Daftar Isi
 
+0. [Pembaruan Pasca-Hardening (2026-12-10)](#0-pembaruan-pasca-hardening-2026-12-10)
 1. [Project Overview](#1-project-overview)
 2. [Project Background & Business Context](#2-project-background--business-context)
 3. [Project Scope](#3-project-scope)
@@ -45,6 +47,96 @@
 21. [Technical Debt & Known Limitations](#21-technical-debt--known-limitations)
 22. [Recommended Development Roadmap](#22-recommended-development-roadmap)
 23. [Handover Checklist](#23-handover-checklist)
+
+---
+
+## 0. Pembaruan Pasca-Hardening (2026-12-10)
+
+> **[DIPERBARUI]** Ringkasan tindak lanjut audit di branch `security/enterprise-hardening`. Langkah rilis ke produksi ada di [`docs/SECURITY_RUNBOOK.md`](docs/SECURITY_RUNBOOK.md); kebijakan & arsitektur keamanan ada di [`SECURITY.md`](SECURITY.md).
+
+### 0.1 Status risiko (§15)
+
+| Risiko | Status | Implementasi |
+|---|---|---|
+| R1 Otorisasi server | ✅ Ditangani | <ul><li>`proxy.ts` di root me-refresh sesi dan menggerbangi dashboard.</li><li>`requireStaff`/`requireRole` dipanggil di setiap layout segmen (`lib/auth/staff.ts`).</li><li>Role hanya dibaca dari `profiles`; fallback `user_metadata` dihapus.</li><li>RLS ditulis ulang dengan prinsip *deny-by-default*.</li></ul> |
+| R2 Integritas pesanan | ✅ Ditangani | `createOrderAction` → RPC `create_ekraf_order`. Harga, total, biaya admin, dan stok dihitung trigger dari `ekraf_products`. |
+| R3 Paparan PII | ✅ Ditangani | <ul><li>Data aspirasi publik lewat RPC tanpa nama/NIM.</li><li>Pesanan dilacak dengan token acak di fragmen URL dan dicocokkan *exact* di server; PII dimasking.</li><li>Bucket `sekum-arsip` privat + signed URL.</li><li>Grant per kolom, misalnya `bph_members.nim` tidak terbaca anon.</li></ul> |
+| R4 Schema tidak diversikan | ✅ Ditangani | 7 migration idempoten di `supabase/migrations/` beserta 97 test database/RLS (PGlite). Karena migration direkonstruksi dari kode, **wajib gladi di staging** dulu. |
+| R5 Chatbot | ✅ Ditangani | Same-origin check, validasi zod, batas body 64 KB, rate limit per IP + kuota harian global, timeout 20 detik, guardrail prompt. Riwayat chat dari browser tidak pernah diberi role `model`, sehingga balasan CS palsu tidak bisa dipakai untuk prompt injection (temuan CodeQL `js/system-prompt-injection`). |
+| R6 Rate limit login | ✅ Ditangani | Rate limit di database (key IP/email di-HMAC), lockout progresif per akun & IP, ditambah TOTP MFA. |
+| R7 Build error disembunyikan | ✅ Ditangani | `ignoreBuildErrors` dihapus; `tsc`, ESLint, test, dan build berjalan di CI. |
+| R8 Signup terbuka | ⚠️ **Perlu aksi di Dashboard** | `config.toml` lokal sudah mematikan signup; di produksi harus dimatikan manual (runbook §4.1). |
+| R9 Kode bentrok | ✅ Ditangani | Kode acak CSPRNG (Crockford base32) + constraint UNIQUE + pencocokan exact. |
+| R10 Stok | ✅ Ditangani | Trigger `ekraf_orders_apply_stock`. |
+| R11 Upload tanpa validasi server | ✅ Ditangani | Batas ukuran & MIME per bucket + policy per role. Bukti bayar divalidasi *magic bytes* di server. |
+| R12 Fitur palsu | ✅ Ditangani | <ul><li>Form kontak → `contact_messages` + inbox `/admin/pesan`.</li><li>Upload bukti bayar berfungsi sungguhan.</li><li>Halaman `/presensi/[code]` tersedia.</li><li>Pendaftaran agenda di `/events` tersimpan ke database (kuota, cegah NIM ganda) dan bisa dikelola admin.</li></ul> |
+| R13 Maintenance overlay | ⏳ Tetap | Masih berupa overlay di klien, dipakai sebagai pemberitahuan (bukan kontrol akses). |
+| R14 Data hard-coded | ⚠️ Sebagian | Kontak, alamat, jam pelayanan, dan media sosial (footer & `/contact`) kini dari Admin → Pengaturan (`site_settings.site_profile`). Rekening, WA admin Ekraf, dan FAQ masih di kode. |
+| R15 Cookie sesi | ℹ️ Disengaja | Sesi berakhir saat browser ditutup; didokumentasikan di `lib/supabase/config.ts`. |
+| R16 Maintainability | ⏳ Tetap | File besar belum dipecah. |
+| R17 Artefak repo | ✅ Ditangani | `.idea/` dan `tsconfig.tsbuildinfo` dikeluarkan dari Git; SRS di-rename menjadi `.docx`. |
+| R18 Test & CI | ✅ Ditangani | 199 test (102 unit + 97 database/RLS) ditambah uji E2E browser lokal; workflow CI & Security. |
+
+### 0.2 Status pekerjaan tertunda (§13.2)
+
+| # | Pekerjaan | Status |
+|---|---|---|
+| 1 | Payment gateway | ⚠️ Sebagian: **QRIS dinamis** (nominal otomatis dari total pesanan di database, dibangkitkan server dari QRIS HIMATIFA, `lib/payments/`). Konfirmasi tetap manual (bukti bayar + cek admin) karena belum ada API PJP/aggregator. |
+| 2 | Hardening chatbot | ✅ (R5) |
+| 3–6 | Pengisian data (foto pengurus, kas, surat, produk) | Tugas operasional pengurus. Katalog statis hanya untuk tampilan; produk tanpa ID database tidak bisa dipesan. |
+| 7 | RBAC server-side | ✅ (R1) |
+| 8 | Schema/RLS/storage ke migration | ✅ (R4) |
+| 9 | Check-in presensi | ✅ `/presensi/[code]` + RPC `presensi_checkin` |
+| 10 | Form kontak | ✅ |
+| 11 | Pencatat `page_views` & `views` berita | ✅ `/api/track` + RPC `track_page_view` (tanpa cookie, hormati DNT/GPC); `views` berita naik sekali per pengunjung per 12 jam; dashboard memakai RPC `get_site_analytics`. |
+| 12 | `events` vs `agenda` | ✅ Overview & analytics membaca `agenda`. |
+| 13 | Media library & kategori | ✅ Media Library di bucket Storage `media`; kategori di tabel `content_categories` (rename otomatis merambat ke berita/agenda). |
+| 14 | Simpan pengaturan umum/sosial | ✅ Profil situs, media sosial, dan sakelar pendaftaran acara tersimpan di `site_settings` dan dipakai footer/kontak/events. Tab Branding hanya informasi (logo diganti lewat file di `public/`). |
+| 15 | Link `#` & gambar showcase | ⏳ Konten: `showcase-1..3.jpg` belum ada, UI menampilkan placeholder. |
+| 16 | Badge sidebar | ✅ Angka hard-coded dihapus; badge pesan kontak dihitung dari data nyata (realtime). |
+| 17 | Stok/`sales_count` | ✅ (R10) |
+| 18 | `ignoreBuildErrors` | ✅ (R7) |
+| 19 | Test otomatis | ✅ (R18) |
+| 20 | Dokumentasi deploy & `.env.example` | ✅ Runbook, `.env.example`, `README.md`, `SECURITY.md` |
+
+### 0.3 Tambahan di luar daftar audit
+
+- **Header & CSP:** CSP berbasis nonce + header keamanan lengkap; laporan pelanggaran ke `/api/csp-report`.
+- **MFA:** TOTP yang dapat diwajibkan untuk seluruh staf, dengan halaman `/login/mfa` dan `/login/mfa/setup`.
+- **Audit log:** append-only, dengan viewer di `/admin/audit`.
+- **Inbox pesan kontak:** `/admin/pesan` (realtime).
+- **Ekspor data:** escape *CSV formula injection* di semua ekspor CSV.
+- **SEO:**
+  - Halaman detail berita `/news/[slug]` dengan SSR, metadata, dan JSON-LD `NewsArticle`.
+  - Daftar berita di-render di server.
+  - Sitemap memuat berita (ISR 1 jam).
+  - URL eksternal berita hanya http(s).
+- **Aset:** foto BPI dari ±32 MB menjadi < 100 KB (WebP); `bg.webp` dikompres.
+- **Dependency:**
+  - Next.js 16.3.3 → 16.4.6 (menambal CVE kritis, termasuk RCE).
+  - Lockfile di-refresh dalam range semver.
+  - `pnpm audit` 0 temuan.
+  - `shadcn` dipindah ke devDependencies.
+- **Halaman error:** detail teknis tidak tampil di produksi (hanya Digest ID).
+- **Supply chain:** CI (typecheck, lint, test, build), Security (gitleaks, audit dependency, CodeQL), dan Dependabot; semua GitHub Actions di-pin ke commit SHA.
+
+### 0.4 Masih perlu aksi manusia (produksi)
+
+1. Backup dan gladi migrasi di staging, lalu jalankan `supabase db push` (runbook §3).
+2. Isi env Vercel: `SUPABASE_SECRET_KEY`, `RATE_LIMIT_SECRET`, dan lainnya (runbook §3.3).
+3. Di Dashboard Supabase: matikan signup, atur kebijakan password, aktifkan TOTP, dan cek bucket privat (runbook §4.1).
+4. Di GitHub: aktifkan branch protection + required checks, dan *private vulnerability reporting* (runbook §4.3).
+5. Seluruh staf mendaftarkan MFA, lalu aktifkan "Wajibkan MFA" (runbook §6.2).
+6. Anggap dokumen `sekum-arsip` yang dulu publik sudah terekspos, dan tinjau isinya.
+7. Uji QRIS dinamis dengan satu transaksi kecil sungguhan dan pastikan dana masuk ke merchant HIMATIFA (runbook §5.3).
+8. Opsional: jadwalkan `purge_page_views()` dan `purge_audit_log()` lewat pg_cron (runbook §8).
+9. Kompres `public/oscar.mp4` (±10 MB). Ini belum dikerjakan karena lingkungan pengerjaan tidak memiliki ffmpeg.
+
+### 0.5 Utang teknis yang tersisa
+
+- **Warning ESLint:** 66 warning, tanpa error. Mayoritas `react-hooks/set-state-in-effect` (pola fetch di `useEffect`) dan `@next/next/no-img-element` (karena `images.unoptimized: true`).
+- **Fetch di browser:** halaman publik lain (beranda, events, departement, aspirasi) masih mengambil data di browser. Pola SSR dari `/news` bisa diterapkan bertahap.
+- **Lainnya:** R13, R14, R16, dan butir ⏳ di §0.2.
 
 ---
 
@@ -209,9 +301,9 @@ Tidak ada library state global. **[FAKTA]** State dikelola dengan `useState`/`us
 
 ### 4.9 Payment Integration
 
-**[FAKTA]** **Tidak ada payment gateway.** Pembayaran sepenuhnya manual:
+**[DIPERBARUI]** **Belum ada payment gateway dengan konfirmasi otomatis.** Pilihan pembayaran:
 - Transfer ke rekening SeaBank/DANA (nomor ditulis langsung di kode),
-- QRIS **statis** berupa gambar `public/qris.png`,
+- **QRIS dinamis**: server membangkitkan payload EMVCo dari QRIS statis HIMATIFA (NMID `ID1026574233668`) dengan nominal = total pesanan di database (tag 54, CRC dihitung ulang; `lib/payments/qris.ts`). Gambar `public/qris.png` hanya cadangan bila payload tidak tersedia,
 - COD di sekretariat,
 - Verifikasi oleh admin ekraf dengan mengubah status pesanan menjadi `Selesai`.
 
@@ -758,41 +850,58 @@ Bukan endpoint buatan proyek, tetapi merupakan "API" de facto. Ringkasan operasi
 
 ## 11. Authentication & Authorization
 
-### 11.1 Authentication flow [FAKTA]
+> **[DIPERBARUI 2026-12-10]** Bagian ini menggambarkan kondisi setelah hardening.
+>
+> Kondisi saat audit:
+>
+> - middleware tidak aktif;
+> - guard role hanya ada di 7 halaman klien, dengan fallback ke `user_metadata`;
+> - rate limit login disimpan in-memory.
 
-1. Pengguna membuka `/login` → form mengirim ke `loginAction` (Server Action).
-2. Honeypot `website` terisi → ditolak.
-3. Cek lockout: Map in-memory (`globalThis.__himatifaLoginRL`) dengan key `ip:<x-forwarded-for>` dan `email:<email>`, ditambah cookie httpOnly `himatifa_login_rl`.
-4. `supabase.auth.signInWithPassword()` dengan server client cookie-based (`app/utils/supabase/server.ts`). **Catatan:** `maxAge`/`expires` dihapus dari opsi cookie → cookie sesi Supabase menjadi **session cookie** (hilang saat browser ditutup).
-5. Ambil `profiles.role` memakai access token; jika tidak ada profil → sign out & error.
-6. Redirect: `admin → /admin`, `sekum → /sekum/surat`, `bendum → /bendum/kas`, `adminekraf → /adminekraf`, lainnya (termasuk `ekraf`) → `/admin`.
+### 11.1 Alur autentikasi
 
-### 11.2 Authorization — kondisi aktual
+1. **Pemeriksaan sesi di `/login`** (server component):
+   - Sudah login dan lolos → diarahkan ke beranda role.
+   - Perlu verifikasi MFA → `/login/mfa`.
+   - Wajib MFA tetapi belum terdaftar → `/login/mfa/setup?wajib=1`.
+2. **`loginAction` (Server Action)**, berurutan:
+   1. Validasi zod + honeypot.
+   2. Cek rate limit per IP dan per akun (tabel `private.rate_limits`, key di-HMAC).
+   3. `signInWithPassword`.
+   4. Ambil `profiles.role` dan kebijakan `staff_security_policy`.
+3. **Login gagal:** kuota rate limit terpakai, jeda progresif diterapkan, dan akun dikunci setelah 5 percobaan dalam 15 menit.
+4. **Login sukses:** kuota akun di-reset, lalu:
+   - Punya faktor TOTP terverifikasi → `/login/mfa` (challenge AAL2).
+   - Kebijakan wajib MFA, tetapi belum ada faktor → halaman setup MFA.
+   - Selain itu → `next` yang sudah divalidasi (`safeNextPath`).
+5. **Logout:** `signOut({ scope: 'global' })`, mencabut semua sesi.
+6. **Cookie sesi:** SameSite=Lax, Secure di produksi, tanpa `maxAge` (berakhir saat browser ditutup).
 
-| Lapisan | Kondisi | Bukti |
+### 11.2 Lapisan otorisasi
+
+| Lapisan | Kondisi | Lokasi |
 |---|---|---|
-| **Middleware RBAC** | ❌ **Tidak berjalan.** Next.js hanya memuat `middleware.ts` (atau `proxy.ts` di Next 16) dari **root project** atau `src/`. File berada di `app/middleware.ts`. Selain itu, import `@/utils/supabase/middleware` me-resolve ke `./utils/...` (alias `@/*` → `./*`), padahal file ada di `app/utils/...` — import ini juga akan gagal jika dipindahkan apa adanya. | `app/middleware.ts`, `tsconfig.json` |
-| **Layout dashboard (server)** | ✅ Wajib login dan memiliki baris `profiles`. ❌ **Tidak memeriksa role vs. route.** | `app/(dashboard)/layout.tsx` |
-| **Sidebar** | Menyembunyikan menu sesuai role — **hanya kosmetik**. | `components/layout/Sidebar.tsx` |
-| **Guard role di halaman (klien)** | Ada di 7 halaman: `admin/aspirasi` (admin), `adminekraf` (adminekraf/admin), `bendum/kas` (bendum/admin), `sekum/{lpj,notulensi,presensi,surat}` (sekum/admin). Bisa di-bypass karena berjalan di browser; fallback memakai `user_metadata.role` (dapat diubah oleh user sendiri di Supabase Auth bila tidak dibatasi). | file terkait |
-| **Tanpa guard** | `/admin`, `/admin/analytics`, `/admin/berita`, `/admin/agenda`, `/admin/bph`, `/admin/kategori`, `/admin/media`, `/admin/pengaturan`. Pengguna login dengan role apa pun (mis. `bendum`) dapat membuka halaman ini dan mencoba CRUD. | file terkait |
-| **RLS (database)** | Satu-satunya batas keamanan nyata. **[BELUM TERVERIFIKASI]** | — |
+| Proxy (root) | Refresh sesi, CSP nonce, header keamanan. Route dashboard tanpa sesi → `/login?next=…` (no-store). | `proxy.ts` |
+| Layout dashboard (server) | `requireStaff()`: sesi valid + baris `profiles` + MFA bila diwajibkan. | `app/(dashboard)/layout.tsx`, `lib/auth/staff.ts` |
+| Layout per segmen (server) | `requireRole([...])`. `admin` selalu diizinkan; role lain yang tidak sesuai dialihkan ke beranda role sendiri. | `app/(dashboard)/**/layout.tsx` |
+| Sidebar | Menyembunyikan menu sesuai role (UX saja, bukan kontrol akses). | `components/layout/Sidebar.tsx` |
+| RLS (database) | *Deny-by-default*. `private.is_staff(role)` membaca `profiles.role` + status MFA (AAL2). | `supabase/migrations/*_rls_policies.sql` |
 
-### 11.3 Matriks role (menurut menu Sidebar — **bukan** enforcement)
+### 11.3 Matriks akses (ditegakkan di layout server & RLS; `admin` selalu diizinkan)
 
-| Role | Overview/Analytics | Sekum | Bendum | Ekraf | Konten & Media | System |
-|---|---|---|---|---|---|---|
-| `admin` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `sekum` | | ✅ | | | | |
-| `bendum` | | | ✅ | | | |
-| `adminekraf` | | | | ✅ | | |
-| `ekraf` (alias) | | | | ✅ menu, ❌ ditolak guard halaman | | |
+| Segmen | Role |
+|---|---|
+| `/admin/**` (termasuk `/admin/pesan`, `/admin/audit`) | `admin` |
+| `/adminekraf` | `adminekraf` (`ekraf` dinormalkan menjadi `adminekraf`) |
+| `/bendum/kas` | `bendum` |
+| `/sekum/lpj` (dan `/bendum/lpj` → dialihkan ke sini) | `sekum`, `bendum` |
+| `/sekum/surat`, `/sekum/notulensi`, `/sekum/presensi` | `sekum` |
 
-### 11.4 Inkonsistensi role [TEMUAN]
+### 11.4 Inkonsistensi role saat audit — status
 
-- `app/data.ts` mendefinisikan `UserRole = 'admin' | 'sekum' | 'bendum' | 'ekraf'`, sedangkan `Sidebar.tsx` mendefinisikan `'admin' | 'sekum' | 'bendum' | 'adminekraf' | 'ekraf'`.
-- Middleware (tidak aktif) dan Sidebar menormalkan `ekraf → adminekraf`; `auth.ts` dan guard `adminekraf/page.tsx` tidak.
-- `/bendum/lpj` mengarahkan ke `/sekum/lpj`, yang menolak role `bendum`.
+- ✅ `ekraf` → `adminekraf` dinormalkan di satu tempat (`normalizeRole`, `lib/security/roles.ts`), yang dipakai login, layout, sidebar, dan guard halaman.
+- ✅ `/bendum/lpj` mengarah ke `/sekum/lpj`, yang kini mengizinkan `bendum`.
+- ⏳ `UserRole` di `app/data.ts` (data dummy lama) masih berbeda dari `AppRole` di `lib/security/roles.ts`.
 
 ---
 
@@ -1521,7 +1630,7 @@ flowchart LR
 
 | Software | Versi | Catatan |
 |---|---|---|
-| Node.js | ≥ 20.9 **[INFERENSI]** (persyaratan minimum Next.js 16) | Tidak ada `.nvmrc`/`engines` di repo |
+| Node.js | `^22.12` atau `^24` **[DIPERBARUI]** | Ditetapkan di `engines` (`package.json`); produksi (Vercel) & CI memakai Node 24 |
 | pnpm | 12.x (`packageManager: pnpm@12.3.4`) | Aktifkan via `corepack enable` |
 | Akun/akses Supabase project | — | Minta akses dari pengurus sebelumnya |
 | (Opsional) Supabase CLI + Docker | — | Untuk DB lokal (`supabase/config.toml`) |
@@ -1536,42 +1645,40 @@ corepack enable
 pnpm install
 ```
 
-### 17.3 Environment variables
+### 17.3 Environment variables **[DIPERBARUI]**
 
-Buat `.env.local` di root (file ini di-ignore Git). **Tidak ada `.env.example` di repo** — daftar berikut diambil dari pemakaian `process.env` di kode:
+Salin `.env.example` menjadi `.env.local` (di-ignore Git). Variabel rahasia **tidak boleh** diberi prefix `NEXT_PUBLIC_`.
 
-| Variabel | Wajib | Dipakai di | Keterangan |
+| Variabel | Wajib | Sisi | Keterangan |
 |---|---|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Ya | Semua client Supabase | URL project Supabase |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Ya | Semua client Supabase | Anon/publishable key (publik by design) |
-| `GEMINI_API_KEY` | Ya (untuk chatbot) | `app/api/cs-chat/route.ts` | Rahasia — jangan diberi prefix `NEXT_PUBLIC_` |
-| `GEMINI_MODEL` | Opsional | `app/api/cs-chat/route.ts` | Default `gemini-3.5-flash-lite` |
-| `NEXT_PUBLIC_SITE_URL` | Tidak dipakai | — | Ada di `.env.local` lokal tetapi tidak direferensikan kode |
-
-```dotenv
-# .env.local (contoh, isi dengan nilai Anda sendiri)
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-GEMINI_API_KEY=
-GEMINI_MODEL=
-```
+| `NEXT_PUBLIC_SUPABASE_URL` | Ya | publik | URL project Supabase |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Ya (salah satu) | publik | Akses dibatasi RLS |
+| `SUPABASE_SECRET_KEY` / `SUPABASE_SERVICE_ROLE_KEY` | Ya, untuk alur publik (salah satu) | **server** | Dipakai checkout, pelacakan pesanan, aspirasi, kontak, presensi, dan rate limit. Tanpa ini, fitur tersebut menampilkan "tidak tersedia". |
+| `RATE_LIMIT_SECRET` | Disarankan | **server** | Kunci HMAC untuk menyamarkan IP/email di tabel rate limit. Bila kosong, memakai secret key. |
+| `GEMINI_API_KEY` | Untuk chatbot | **server** | — |
+| `GEMINI_MODEL` | Opsional | server | Default `gemini-3.5-flash-lite` |
+| `CHAT_DAILY_LIMIT` | Opsional | server | Kuota harian global chatbot (default 1500) |
 
 ### 17.4 Koneksi database
 
 Aplikasi terhubung ke Supabase melalui dua variabel `NEXT_PUBLIC_SUPABASE_*`. Tidak ada koneksi Postgres langsung.
 
-### 17.5 Migration — langkah pertama yang disarankan
+### 17.5 Migration **[DIPERBARUI]**
 
-Repo tidak memiliki migration. Untuk mengambil schema aktual dari project Supabase (operasi **read-only** terhadap production):
+Skema kini diversikan di `supabase/migrations/`: 6 file idempoten yang direkonstruksi dari kode.
 
-```bash
-supabase login
-supabase link --project-ref <PROJECT_REF>
-supabase db pull            # menghasilkan supabase/migrations/<timestamp>_remote_schema.sql
-supabase gen types typescript --linked > lib/database.types.ts
-```
+| File | Isi |
+|---|---|
+| `*_baseline_schema.sql` | Tabel dasar (`create table if not exists`, tidak mengubah tabel produksi yang sudah ada). |
+| `*_security_core.sql` | Schema `private`, helper otorisasi (role + MFA/AAL2), rate limiter, audit log. |
+| `*_schema_hardening.sql` | Kolom token & bukti bayar, constraint integritas (NOT VALID), unique index, tabel `contact_messages` (+ realtime). |
+| `*_rls_policies.sql` | RLS *deny-by-default* + grant per kolom. Policy lama dihapus lalu dibuat ulang. |
+| `*_business_logic.sql` | Trigger harga/stok, kode CSPRNG, RPC publik (pesanan, aspirasi, presensi). |
+| `*_storage.sql` | Bucket `pengurus` (publik), `sekum-arsip` & `ekraf-bukti` (privat), beserta policy dan batas ukuran/MIME. |
 
-Lalu periksa di Supabase Dashboard: **Authentication → Policies** (RLS tiap tabel), **Storage → Policies** (bucket `pengurus`, `sekum-arsip`), **Database → Triggers/Functions**, **Database → Replication** (tabel realtime), **Authentication → Providers** (status signup).
+- **Uji lokal:** `pnpm test:db` (PGlite, tanpa Docker).
+- **Penerapan ke produksi:** ikuti runbook §3 (backup → staging → `supabase db push`).
+- **Membandingkan dengan skema produksi:** gunakan `supabase db dump -f prod-schema.sql`, yang hanya membaca. Jangan memakai `supabase db pull`, karena perintah itu dapat menulis riwayat migrasi di database produksi.
 
 ### 17.6 Development server
 
@@ -1634,63 +1741,71 @@ Akun dashboard: buat user di Supabase Auth, lalu tambahkan baris `profiles` (`id
 
 ## 19. Testing & Verification
 
-| Aspek | Kondisi |
+> **[DIPERBARUI 2026-12-10]**
+
+| Perintah | Isi |
 |---|---|
-| Testing framework | **Tidak ada** (tidak ada Jest/Vitest/Playwright; tidak ada script `test`) |
-| Lint | **Tidak ada** script `lint` / config ESLint |
-| Type check | Tidak dijalankan saat build (`ignoreBuildErrors: true`). Jalankan manual: `pnpm exec tsc --noEmit` |
-| Test yang tersedia | Tidak ada |
-| CI | Tidak ada (`.github/` tidak ada) |
+| `pnpm typecheck` | `next typegen` (tipe route + `next-env.d.ts`, yang tidak di-commit), lalu `tsc --noEmit` |
+| `pnpm lint` | ESLint 9 (flat config, `eslint-config-next` core-web-vitals + typescript, ditambah aturan keamanan). Hasil: 0 error. |
+| `pnpm test` | 69 unit test (`tests/unit`): role, CSP, validasi, privasi/CSV, rate limit, request, db-errors, helper berita, penyusunan input chatbot. |
+| `pnpm test:db` | 66 test RLS & logika bisnis di Postgres (PGlite, `tests/db`): matriks akses per role, RPC publik, trigger harga/stok, idempotensi migrasi. |
+| `pnpm check` | typecheck + lint + seluruh test |
 
-**Area prioritas yang perlu test [REKOMENDASI]:**
-
-1. Matriks akses role × route × tabel (integrasi dengan Supabase lokal) — memverifikasi RLS.
-2. `loginAction`: lockout, honeypot, redirect per role.
-3. Checkout: kalkulasi total, pembuatan pesanan multi-item, pencocokan `order_code`.
-4. `/api/cs-chat`: validasi input, fallback error.
-5. Upload surat: validasi PDF/ukuran, rollback file saat insert gagal.
-6. E2E (Playwright): alur aspirasi publik → tanggapan admin; alur pesanan Ekraf → ubah status.
+- **CI** (`.github/workflows/ci.yml`): menjalankan semua perintah di atas + `pnpm build` di setiap push/PR.
+- **Security** (`security.yml`): gitleaks, `pnpm audit`, dan CodeQL; juga terjadwal setiap minggu.
+- **Belum ada:** E2E otomatis (Playwright) untuk alur publik & dashboard. Untuk sementara, verifikasi runtime mengikuti checklist runbook §5.
 
 ---
 
 ## 20. Deployment Guide
 
-> **[BELUM TERVERIFIKASI]** Proses deploy aktual tidak terdokumentasi di repo. Langkah di bawah berdasarkan indikasi Vercel.
+> **[DIPERBARUI 2026-12-10]**
+
+Panduan lengkap: [`docs/SECURITY_RUNBOOK.md`](docs/SECURITY_RUNBOOK.md).
 
 | Item | Nilai |
 |---|---|
-| Platform | Vercel (inferensi) + Supabase Cloud |
-| Install command | `pnpm install` |
-| Build command | `pnpm build` (`next build`) |
-| Output | Default Next.js |
-| Env production | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL` (opsional) |
-| Domain | `himatifa.or.id` (hard-coded di metadata/sitemap/robots) |
-| Pasca-deploy | Cek `/sitemap.xml`, `/robots.txt`, login per role, chatbot, realtime |
+| Platform | Vercel + Supabase Cloud |
+| Node.js | 24.x (dari `engines`) |
+| Install / Build | `pnpm install --frozen-lockfile` / `pnpm build` |
+| Env produksi | §17.3 & `.env.example` |
+| Urutan rilis hardening | backup → gladi di staging → env → maintenance → `supabase db push` → deploy → konfigurasi Supabase → verifikasi (runbook §3–§5) |
+| Pasca-deploy | runbook §5: header, gerbang dashboard, RLS anon, alur publik, CSP |
 
-**Hal yang perlu dikonfirmasi dengan pengelola sebelumnya:** pemilik akun Vercel & Supabase, apakah auto-deploy dari `main` aktif, pengaturan domain/DNS, Site URL & Redirect URL di Supabase Auth, kepemilikan API key Gemini (billing).
+**Tetap perlu dikonfirmasi dengan pengelola sebelumnya:**
+
+- pemilik akun Vercel & Supabase;
+- apakah auto-deploy dari `main` aktif;
+- domain/DNS;
+- Site URL & Redirect URL Supabase Auth;
+- kepemilikan API key Gemini (billing).
 
 ---
 
 ## 21. Technical Debt & Known Limitations
 
-| # | Item | Lokasi |
+> **[DIPERBARUI 2026-12-10]**
+
+| # | Item | Status |
 |---|---|---|
-| 1 | Middleware RBAC tidak aktif + import alias salah; Next.js 16 menamai ulang konvensi ini menjadi `proxy.ts` | `app/middleware.ts` |
-| 2 | Schema/RLS/storage policy tidak di-versikan; `seed.sql` hilang | `supabase/` |
-| 3 | `ignoreBuildErrors: true`; tidak ada lint/test/CI | `next.config.mjs`, `package.json` |
-| 4 | Hampir semua halaman client-side; data publik tidak di-render server (berdampak pada SEO konten dinamis & waktu muat) | `app/(public)/**` |
-| 5 | Supabase browser client dibuat ulang di tiap halaman; tipe DB diduplikasi; tidak ada `database.types.ts` | `app/(dashboard)/**` |
-| 6 | File besar (≥ 750 baris) di hampir semua halaman dashboard | mis. `adminekraf/page.tsx` (1.505) |
-| 7 | Dead code di `app/data.ts` (data dummy lama) dan `components/ui/button.tsx` tidak dipakai | `app/data.ts` |
-| 8 | Model pesanan tanpa tabel header/detail (multi-item = banyak baris dengan suffix kode) | `ekraf_orders` |
-| 9 | Kode tiket/order/dokumen acak & pendek; tahun `2026` hard-coded pada tiket aspirasi | aspirasi, checkout, adminekraf, surat |
-| 10 | Tabel `events` vs `agenda` tidak konsisten | `admin/page.tsx`, `admin/analytics/page.tsx` |
-| 11 | Mockup: media library, kategori, setelan umum, upload bukti bayar, form kontak | §6 |
-| 12 | Data operasional hard-coded (rekening, WA, FAQ, domain, statistik beranda) | §12 |
-| 13 | `images.unoptimized: true` — tidak ada optimasi gambar Next.js | `next.config.mjs` |
-| 14 | Nama package masih `my-project` | `package.json` |
-| 15 | `.idea/`, `tsconfig.tsbuildinfo` ter-commit; SRS ber-ekstensi `.md` padahal `.docx`; tidak ada README | root |
-| 16 | `shadcn` CLI terdaftar sebagai runtime dependency | `package.json` |
+| 1 | Middleware RBAC tidak aktif | ✅ `proxy.ts` + guard server |
+| 2 | Schema/RLS tidak diversikan | ✅ `supabase/migrations/` |
+| 3 | `ignoreBuildErrors`, tanpa lint/test/CI | ✅ |
+| 4 | Halaman publik client-side | ⚠️ Sebagian: `/news` & `/news/[slug]` kini SSR; halaman lain masih fetch di browser. |
+| 5 | Supabase client dibuat ulang per halaman; tipe DB diduplikasi | ⚠️ Sebagian: client terpusat di `lib/supabase/*`; `database.types.ts` belum di-generate. |
+| 6 | File sangat besar | ⏳ |
+| 7 | Dead code di `app/data.ts` | ⏳ |
+| 8 | Pesanan tanpa tabel header/detail | ⏳ Multi-item tetap berupa baris bersufiks, dibaca server lewat token. |
+| 9 | Kode acak pendek | ✅ CSPRNG + UNIQUE |
+| 10 | `events` vs `agenda` | ⏳ |
+| 11 | Mockup | ⚠️ Form kontak & bukti bayar ✅; media, kategori, dan setelan umum ⏳ |
+| 12 | Data operasional hard-coded | ⏳ |
+| 13 | `images.unoptimized: true` | ⏳ Aset BPI & `bg.webp` sudah dikompres manual; `oscar.mp4` (±10 MB) belum. |
+| 14 | Nama package `my-project` | ✅ `himatifa-web` |
+| 15 | `.idea/`, `tsbuildinfo`, SRS `.md`, tanpa README | ✅ |
+| 16 | `shadcn` sebagai runtime dependency | ✅ Dipindah ke devDependencies |
+| 17 | 68 warning ESLint (`set-state-in-effect`, `no-img-element`, dll.) | ⏳ Bukan error; dibersihkan bertahap. |
+| 18 | Gambar showcase (`showcase-1..3.jpg`) belum ada | ⏳ Konten; UI menampilkan placeholder. |
 
 ---
 
@@ -1807,12 +1922,23 @@ Tidak membutuhkan pengembangan fitur, hanya input lewat dashboard setelah Fase 1
 - [ ] Uji login dan akses setiap role ke setiap route
 - [ ] Cek isi `Product Requirement Document.docx`, `rancangan arsitektur web.docx`, dan SRS (rename ke `.docx`) terhadap kondisi aktual
 
+### Setelah hardening (2026-12-10): wajib sebelum/sesudah rilis
+
+- [ ] Backup + gladi migrasi di staging (runbook §3.1–3.2)
+- [ ] Env Vercel lengkap; secret key hanya untuk Production dan ditandai Sensitive (runbook §3.3)
+- [ ] `supabase db push` ke produksi + deploy dalam satu jendela rilis (runbook §3.4)
+- [ ] Signup publik mati, kebijakan password diatur, TOTP aktif, bucket privat (runbook §4.1)
+- [ ] Branch protection + required checks + private vulnerability reporting (runbook §4.3)
+- [ ] Verifikasi pasca-deploy (runbook §5)
+- [ ] Semua staf mendaftar MFA → aktifkan "Wajibkan MFA" (runbook §6.2)
+- [ ] Tinjau dokumen `sekum-arsip` yang pernah publik
+
 ### Kondisi repository saat audit
 
 - [x] Branch `main` bersih, sinkron dengan `origin/main` pada commit `04eb09f`
 - [x] `.env.local` tidak ter-commit (dicek di riwayat Git)
 - [x] Tidak ada secret di source code (hanya nama variabel env)
-- [ ] README & `.env.example` — **belum ada**
+- [x] README, `.env.example`, `SECURITY.md`, dan runbook ditambahkan (2026-12-10)
 
 ---
 

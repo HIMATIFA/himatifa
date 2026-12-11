@@ -1,7 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
 import { showCrudToast } from '@/app/utils/swal'
+import { friendlyDbError } from '@/lib/security/db-errors'
+import { getBrowserClient } from '@/lib/supabase/browser'
 import {
     DEFAULT_MAINTENANCE_SETTINGS,
     PUBLIC_PAGES_CONFIG,
@@ -11,11 +15,18 @@ import {
 } from '@/app/utils/maintenance'
 import { MaintenanceModal } from '@/components/layout/MaintenanceModal'
 import {
+    DEFAULT_SITE_FEATURES,
+    DEFAULT_SITE_PROFILE,
+    mergeSiteProfile,
+    siteProfileSchema,
+    type SiteProfile,
+} from '@/lib/content/site-profile'
+import { firstIssueMessage } from '@/lib/security/validation'
+import {
     Save,
     Globe,
     Share2,
     Sliders,
-    Upload,
     Mail,
     Phone,
     MapPin,
@@ -26,7 +37,8 @@ import {
     Eye,
     Power,
     Clock,
-    ExternalLink
+    ExternalLink,
+    ShieldCheck
 } from 'lucide-react'
 
 export default function AdminPengaturanPage() {
@@ -45,40 +57,112 @@ export default function AdminPengaturanPage() {
         })
     }, [])
 
-    const [generalSettings, setGeneralSettings] = useState({
-        siteName: 'HIMATIFA UMSURA',
-        tagline: 'Himpunan Mahasiswa Informatika',
-        description: 'Website resmi Himpunan Mahasiswa S1 Informatika Universitas Muhammadiyah Surabaya.',
-        email: 'himatifa@um-surabaya.ac.id',
-        phone: '+62 896-0126-1250',
-        address: 'Jl. Sutorejo No.59, Dukuh Sutorejo, Kec. Mulyorejo, Surabaya, Jawa Timur 60113',
-    })
+    // Profil & kontak publik (site_settings.site_profile) — tampil di footer & halaman kontak.
+    const { social: defaultSocial, ...defaultGeneral } = DEFAULT_SITE_PROFILE
+    const [generalSettings, setGeneralSettings] = useState<Omit<SiteProfile, 'social'>>(defaultGeneral)
+    const [socialSettings, setSocialSettings] = useState<SiteProfile['social']>(defaultSocial)
 
-    const [socialSettings, setSocialSettings] = useState({
-        instagram: 'https://instagram.com/himatifa.umsurabaya',
-        linkedin: 'https://linkedin.com/company/himatifa-umsurabaya',
-        github: 'https://github.com/himatifa-umsurabaya',
-        youtube: 'https://youtube.com/@himatifaumsurabaya',
-    })
-
+    // Sakelar fitur publik (site_settings.site_features) + mode maintenance.
     const [systemSettings, setSystemSettings] = useState({
         maintenanceMode: false,
-        allowOprecRegistration: true,
-        allowEventRegistration: true,
-        metaKeywords: 'HIMATIFA, Informatika, UMSURA, IT Surabaya, Himpunan Mahasiswa',
+        allowEventRegistration: DEFAULT_SITE_FEATURES.allowEventRegistration,
     })
+    const [saveError, setSaveError] = useState<string | null>(null)
+
+    useEffect(() => {
+        getBrowserClient()
+            .from('site_settings')
+            .select('key, value')
+            .in('key', ['site_profile', 'site_features'])
+            .then(({ data }) => {
+                for (const row of (data as { key: string; value: unknown }[] | null) ?? []) {
+                    if (row.key === 'site_profile') {
+                        const { social, ...general } = mergeSiteProfile(row.value)
+                        setGeneralSettings(general)
+                        setSocialSettings(social)
+                    } else if (row.key === 'site_features') {
+                        const value = row.value as { allowEventRegistration?: boolean } | null
+                        setSystemSettings((prev) => ({ ...prev, allowEventRegistration: value?.allowEventRegistration !== false }))
+                    }
+                }
+            })
+    }, [])
+
+    // Kebijakan keamanan: kewajiban MFA (TOTP) bagi seluruh pengurus.
+    const [requireMfa, setRequireMfa] = useState(false)
+    const [isSavingSecurity, setIsSavingSecurity] = useState(false)
+
+    useEffect(() => {
+        getBrowserClient()
+            .from('site_settings')
+            .select('value')
+            .eq('key', 'security_config')
+            .maybeSingle()
+            .then(({ data }) => {
+                setRequireMfa(Boolean((data?.value as { requireMfaForStaff?: boolean } | null)?.requireMfaForStaff))
+            })
+    }, [])
+
+    const handleToggleMfaRequirement = async (next: boolean) => {
+        if (next && !confirm('Wajibkan MFA untuk seluruh pengurus? Pengurus tanpa MFA akan diminta mengaktifkannya saat login berikutnya.')) return
+        setIsSavingSecurity(true)
+        const { error } = await getBrowserClient()
+            .from('site_settings')
+            .upsert({ key: 'security_config', value: { requireMfaForStaff: next } }, { onConflict: 'key' })
+        setIsSavingSecurity(false)
+        if (error) {
+            showCrudToast(friendlyDbError(error, 'Gagal menyimpan kebijakan keamanan.'), 'error')
+            return
+        }
+        setRequireMfa(next)
+        showCrudToast(next ? 'MFA kini wajib untuk seluruh pengurus.' : 'Kewajiban MFA dinonaktifkan.', 'success')
+    }
 
     const handleSave = async (e?: React.FormEvent) => {
         if (e) e.preventDefault()
-        setIsSavingMaintenance(true)
+        setSaveError(null)
 
+        // 1. Validasi profil (tautan wajib https, format email/telepon) sebelum menyentuh database.
+        const parsedProfile = siteProfileSchema.safeParse({ ...generalSettings, social: socialSettings })
+        if (!parsedProfile.success) {
+            const message = firstIssueMessage(parsedProfile.error)
+            setSaveError(message)
+            showCrudToast(message, 'error')
+            if (parsedProfile.error.issues[0]?.path[0] === 'social') setActiveTab('sosial')
+            else setActiveTab('umum')
+            return
+        }
+
+        setIsSavingMaintenance(true)
+        const supabase = getBrowserClient()
+        const { error: settingsError } = await supabase.from('site_settings').upsert(
+            [
+                { key: 'site_profile', value: parsedProfile.data },
+                { key: 'site_features', value: { allowEventRegistration: systemSettings.allowEventRegistration } },
+            ],
+            { onConflict: 'key' }
+        )
+
+        // 2. Status maintenance (juga disimpan lokal sebagai cadangan).
         const syncedSettings: MaintenanceSettings = {
             ...maintenanceSettings,
             globalMaintenance: systemSettings.maintenanceMode || maintenanceSettings.globalMaintenance,
         }
-        await saveMaintenanceSettings(syncedSettings)
-
+        const { syncedToSupabase } = await saveMaintenanceSettings(syncedSettings)
         setIsSavingMaintenance(false)
+
+        if (settingsError || !syncedToSupabase) {
+            const message = settingsError
+                ? friendlyDbError(settingsError, 'Pengaturan gagal disimpan ke database. Periksa koneksi & hak akses admin.')
+                : 'Status maintenance gagal disinkronkan ke database (hanya tersimpan di browser ini). Coba simpan ulang.'
+            setSaveError(message)
+            showCrudToast(message, 'error')
+            return
+        }
+
+        const { social, ...general } = parsedProfile.data
+        setGeneralSettings(general)
+        setSocialSettings(social)
         setIsSaved(true)
         showCrudToast('Pengaturan website & status halaman berhasil disimpan!', 'success')
         setTimeout(() => setIsSaved(false), 3000)
@@ -147,6 +231,12 @@ export default function AdminPengaturanPage() {
                 </div>
             )}
 
+            {saveError && (
+                <div role="alert" className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700">
+                    {saveError}
+                </div>
+            )}
+
             <div className="flex items-center gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs scrollbar-none">
                 {[
                     { id: 'umum', label: 'Profil & Kontak', icon: Globe },
@@ -159,7 +249,7 @@ export default function AdminPengaturanPage() {
                     return (
                         <button
                             key={tab.id}
-                            onClick={() => setActiveTab(tab.id as any)}
+                            onClick={() => setActiveTab(tab.id as typeof activeTab)}
                             className={`flex items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2.5 text-xs font-bold transition-all cursor-pointer ${
                                 isActive
                                     ? 'bg-slate-900 text-white shadow-xs'
@@ -183,7 +273,7 @@ export default function AdminPengaturanPage() {
                     <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
                         <div className="border-b border-slate-100 pb-4">
                             <h2 className="text-base font-bold text-slate-900">Informasi Umum Organisasi</h2>
-                            <p className="text-xs text-slate-500">Identitas utama yang akan ditampilkan di header dan footer portal.</p>
+                            <p className="text-xs text-slate-500">Deskripsi, email, telepon, alamat & jam pelayanan tampil di footer dan halaman Kontak.</p>
                         </div>
 
                         <div className="grid gap-5 md:grid-cols-2">
@@ -268,6 +358,18 @@ export default function AdminPengaturanPage() {
                                     className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                 />
                             </div>
+                            <p className="mt-1 text-[11px] text-slate-400">Gunakan baris baru untuk memisahkan baris alamat di footer.</p>
+                        </div>
+
+                        <div>
+                            <label className="mb-2 block text-xs font-semibold text-slate-700">Jam Pelayanan Sekretariat</label>
+                            <input
+                                type="text"
+                                value={generalSettings.officeHours}
+                                onChange={(e) => setGeneralSettings({ ...generalSettings, officeHours: e.target.value })}
+                                placeholder="Senin – Jumat (09.00 – 16.30 WIB)"
+                                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                            />
                         </div>
                     </div>
                 )}
@@ -276,40 +378,33 @@ export default function AdminPengaturanPage() {
                     <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
                         <div className="border-b border-slate-100 pb-4">
                             <h2 className="text-base font-bold text-slate-900">Identitas Visual & Branding</h2>
-                            <p className="text-xs text-slate-500">Unggah logo resmi dan favicon untuk identitas visual website.</p>
+                            <p className="text-xs text-slate-500">Aset identitas visual yang sedang dipakai website.</p>
                         </div>
 
                         <div className="grid gap-6 md:grid-cols-2">
-                            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-6 text-center hover:bg-slate-50 transition">
-                                <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-blue-50 text-blue-600 border border-blue-100">
-                                    <ImageIcon className="size-7" />
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-6 text-center">
+                                <div className="mx-auto mb-3 grid size-20 place-items-center rounded-2xl border border-slate-200 bg-white p-2">
+                                    <Image src="/himatifa1.png" alt="Logo HIMATIFA saat ini" width={64} height={64} className="object-contain" />
                                 </div>
                                 <p className="text-sm font-bold text-slate-900">Logo Utama HIMATIFA</p>
-                                <p className="mt-1 text-xs text-slate-500">Format PNG transparan. Ukuran maks. 2MB.</p>
-                                <button
-                                    type="button"
-                                    className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 active:scale-[0.98] transition"
-                                >
-                                    <Upload className="size-3.5 text-slate-500" />
-                                    <span>Pilih File Logo</span>
-                                </button>
+                                <p className="mt-1 font-mono text-[11px] text-slate-500">public/himatifa1.png</p>
                             </div>
 
-                            <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-6 text-center hover:bg-slate-50 transition">
-                                <div className="mx-auto mb-3 grid size-14 place-items-center rounded-2xl bg-slate-100 text-slate-600 border border-slate-200">
-                                    <Globe className="size-7" />
+                            <div className="rounded-2xl border border-slate-200 bg-slate-50/50 p-6 text-center">
+                                <div className="mx-auto mb-3 grid size-20 place-items-center rounded-2xl border border-slate-200 bg-white p-2">
+                                    <Image src="/himatifabg.png" alt="Ikon situs saat ini" width={48} height={48} className="object-contain" />
                                 </div>
-                                <p className="text-sm font-bold text-slate-900">Favicon Browser</p>
-                                <p className="mt-1 text-xs text-slate-500">Format ICO / PNG persegi 1:1 (32x32px).</p>
-                                <button
-                                    type="button"
-                                    className="mt-4 inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 active:scale-[0.98] transition"
-                                >
-                                    <Upload className="size-3.5 text-slate-500" />
-                                    <span>Pilih Favicon</span>
-                                </button>
+                                <p className="text-sm font-bold text-slate-900">Ikon / Favicon</p>
+                                <p className="mt-1 font-mono text-[11px] text-slate-500">public/himatifabg.png (ikon tab & Open Graph)</p>
                             </div>
                         </div>
+
+                        <p className="rounded-xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-xs leading-relaxed text-blue-900">
+                            Logo & favicon disajikan sebagai aset statis (cepat, ter-cache CDN, dipakai di metadata SEO/Open Graph),
+                            sehingga penggantiannya dilakukan lewat repositori lalu deploy ulang — bukan unggah dari dashboard.
+                            Untuk gambar konten (poster, dokumentasi) gunakan menu{' '}
+                            <Link href="/admin/media" className="font-bold underline">Media Library</Link>.
+                        </p>
                     </div>
                 )}
 
@@ -317,7 +412,7 @@ export default function AdminPengaturanPage() {
                     <div className="space-y-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
                         <div className="border-b border-slate-100 pb-4">
                             <h2 className="text-base font-bold text-slate-900">Tautan Media Sosial</h2>
-                            <p className="text-xs text-slate-500">Tautan ini akan ditampilkan di bagian footer dan modul kontak portal.</p>
+                            <p className="text-xs text-slate-500">Ikon media sosial di footer seluruh halaman publik.</p>
                         </div>
 
                         <div className="space-y-4">
@@ -360,6 +455,20 @@ export default function AdminPengaturanPage() {
                                     className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                                 />
                             </div>
+
+                            <div>
+                                <label className="mb-2 block text-xs font-semibold text-slate-700">TikTok</label>
+                                <input
+                                    type="url"
+                                    value={socialSettings.tiktok}
+                                    onChange={(e) => setSocialSettings({ ...socialSettings, tiktok: e.target.value })}
+                                    placeholder="https://www.tiktok.com/@..."
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                />
+                            </div>
+                            <p className="text-[11px] text-slate-400">
+                                Kosongkan untuk menyembunyikan ikon. Hanya tautan yang diawali <code>https://</code> yang diterima.
+                            </p>
                         </div>
                     </div>
                 )}
@@ -591,30 +700,46 @@ export default function AdminPengaturanPage() {
 
                             <div className="flex items-center justify-between pt-4">
                                 <div>
-                                    <p className="text-xs font-bold text-slate-900">Buka Formulir Open Recruitment</p>
-                                    <p className="text-[11px] text-slate-500">Tampilkan pendaftaran calon pengurus baru di portal utama.</p>
+                                    <p className="text-xs font-bold text-slate-900">Buka Pendaftaran Peserta Agenda</p>
+                                    <p className="text-[11px] text-slate-500">
+                                        Sakelar global tombol &quot;Daftar Acara&quot; di halaman Kegiatan. Kuota & buka/tutup per agenda diatur di menu Agenda.
+                                    </p>
                                 </div>
                                 <input
                                     type="checkbox"
-                                    checked={systemSettings.allowOprecRegistration}
-                                    onChange={(e) => setSystemSettings({ ...systemSettings, allowOprecRegistration: e.target.checked })}
+                                    checked={systemSettings.allowEventRegistration}
+                                    onChange={(e) => setSystemSettings({ ...systemSettings, allowEventRegistration: e.target.checked })}
                                     className="size-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
                                 />
                             </div>
                         </div>
 
                         <div className="border-b border-slate-100 pt-2 pb-4">
-                            <h2 className="text-base font-bold text-slate-900">Optimasi Mesin Pencari (SEO)</h2>
-                            <p className="text-xs text-slate-500">Kata kunci pencarian untuk membantu indeksasi Google.</p>
+                            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                                <ShieldCheck className="size-4 text-emerald-600" /> Keamanan Akun Pengurus
+                            </h2>
+                            <p className="text-xs text-slate-500">Kebijakan autentikasi untuk seluruh akun dashboard SIM HIMATIFA.</p>
                         </div>
 
-                        <div>
-                            <label className="mb-2 block text-xs font-semibold text-slate-700">Kata Kunci Utama (Meta Keywords)</label>
+                        <div className="flex items-center justify-between gap-4">
+                            <div>
+                                <p className="text-xs font-bold text-slate-900">Wajibkan Verifikasi Dua Langkah (MFA)</p>
+                                <p className="text-[11px] text-slate-500">
+                                    Setiap pengurus wajib memakai kode aplikasi autentikator saat login. Diperiksa oleh database (AAL2),
+                                    bukan hanya tampilan. Hanya bisa diaktifkan dari sesi yang sudah terverifikasi MFA —{' '}
+                                    <Link href="/login/mfa/setup" className="font-semibold text-blue-600 hover:underline">
+                                        atur MFA akun Anda
+                                    </Link>
+                                    .
+                                </p>
+                            </div>
                             <input
-                                type="text"
-                                value={systemSettings.metaKeywords}
-                                onChange={(e) => setSystemSettings({ ...systemSettings, metaKeywords: e.target.value })}
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                type="checkbox"
+                                checked={requireMfa}
+                                disabled={isSavingSecurity}
+                                onChange={(e) => handleToggleMfaRequirement(e.target.checked)}
+                                className="size-4 shrink-0 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:opacity-50"
+                                aria-label="Wajibkan MFA untuk seluruh pengurus"
                             />
                         </div>
                     </div>

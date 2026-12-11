@@ -1,8 +1,10 @@
 'use client'
 
 import { useState, useEffect, useMemo } from 'react'
-import { createBrowserClient } from '@supabase/ssr'
+import { getBrowserClient } from '@/lib/supabase/browser'
+import { downloadCsv, todayStamp } from '@/lib/client/csv'
 import { showCrudToast } from '@/app/utils/swal'
+import { DEFAULT_CATEGORY_NAMES, fetchCategoryNames, withCurrentOption } from '@/lib/content/categories'
 import {
     Plus,
     Edit3,
@@ -82,12 +84,10 @@ export default function AdminBeritaPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getBrowserClient(),
         []
     )
+    const [categoryOptions, setCategoryOptions] = useState<string[]>(DEFAULT_CATEGORY_NAMES.Berita)
 
     const fetchArticles = async () => {
         setIsLoading(true)
@@ -107,6 +107,7 @@ export default function AdminBeritaPage() {
 
     useEffect(() => {
         fetchArticles()
+        fetchCategoryNames(supabase, 'Berita').then(setCategoryOptions)
     }, [])
 
     const filteredArticles = useMemo(() => {
@@ -272,26 +273,8 @@ export default function AdminBeritaPage() {
 
     const handleExportCSV = () => {
         const headers = ['Judul', 'Slug', 'Kategori', 'Penulis', 'Status', 'Tanggal', 'Tautan Kompasiana', 'Views']
-        const rows = filteredArticles.map((a) => [
-            `"${a.title.replace(/"/g, '""')}"`,
-            a.slug,
-            a.category,
-            a.author,
-            a.status,
-            a.published_at,
-            a.link || '-',
-            a.views,
-        ])
-        const csvContent =
-            'data:text/csv;charset=utf-8,' +
-            [headers.join(','), ...rows.map((r) => r.join(','))].join('\n')
-        const encodedUri = encodeURI(csvContent)
-        const link = document.createElement('a')
-        link.setAttribute('href', encodedUri)
-        link.setAttribute('download', `berita-himatifa-${new Date().toISOString().split('T')[0]}.csv`)
-        document.body.appendChild(link)
-        link.click()
-        document.body.removeChild(link)
+        const rows = filteredArticles.map((a) => [a.title, a.slug, a.category, a.author, a.status, a.published_at, a.link || '-', a.views])
+        downloadCsv(`berita-himatifa-${todayStamp()}.csv`, [headers, ...rows])
     }
 
     return (
@@ -682,11 +665,11 @@ export default function AdminBeritaPage() {
                                         onChange={(e) => setFormData({ ...formData, category: e.target.value })}
                                         className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     >
-                                        <option value="Liputan Kegiatan">Liputan Kegiatan</option>
-                                        <option value="Rilis Pers">Rilis Pers</option>
-                                        <option value="Opini & Artikel">Opini & Artikel</option>
-                                        <option value="Prestasi Mahasiswa">Prestasi Mahasiswa</option>
-                                        <option value="Pengumuman">Pengumuman</option>
+                                        {withCurrentOption(categoryOptions, formData.category).map((name) => (
+                                            <option key={name} value={name}>
+                                                {name}
+                                            </option>
+                                        ))}
                                     </select>
                                 </div>
 

@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect, useRef } from 'react'
 import Link from 'next/link'
 import { motion, AnimatePresence } from 'framer-motion'
-import { createBrowserClient } from '@supabase/ssr'
+import { getPublicClient } from '@/lib/supabase/public'
 import {
     ArrowLeft,
     ArrowRight,
@@ -53,7 +53,7 @@ interface DbEkrafProduct {
     variant_info: string | null
     stock: number
     price: number
-    sales_count: number
+    is_popular: boolean | null
 }
 
 interface GroupedProductCard {
@@ -141,10 +141,7 @@ export default function EkrafStoreClient() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getPublicClient(),
         []
     )
 
@@ -166,7 +163,7 @@ export default function EkrafStoreClient() {
     const fetchCatalog = async () => {
         const { data, error } = await supabase
             .from('ekraf_products')
-            .select('id, sku, name, category, variant_info, stock, price, sales_count')
+            .select('id, sku, name, category, variant_info, stock, price, is_popular')
             .order('sku', { ascending: true })
 
         if (!error && data) {
@@ -175,7 +172,7 @@ export default function EkrafStoreClient() {
                     ...row,
                     stock: Number(row.stock),
                     price: Number(row.price),
-                    sales_count: Number(row.sales_count || 0)
+                    is_popular: Boolean(row.is_popular)
                 })) as DbEkrafProduct[]
             )
         }
@@ -186,20 +183,19 @@ export default function EkrafStoreClient() {
         updateCartCount()
         fetchCatalog()
 
-        const channel = supabase
-            .channel('public-ekraf-catalog')
-            .on(
-                'postgres_changes',
-                { event: '*', schema: 'public', table: 'ekraf_products' },
-                () => fetchCatalog()
-            )
-            .subscribe()
+        // Stok diperbarui berkala saat tab aktif (tanpa langganan realtime anonim).
+        const refreshWhenVisible = () => {
+            if (document.visibilityState === 'visible') fetchCatalog()
+        }
+        const catalogInterval = setInterval(refreshWhenVisible, 60_000)
+        document.addEventListener('visibilitychange', refreshWhenVisible)
 
         const handleScroll = () => setIsScrolled(window.scrollY > 20)
         window.addEventListener('scroll', handleScroll, { passive: true })
 
         return () => {
-            supabase.removeChannel(channel)
+            clearInterval(catalogInterval)
+            document.removeEventListener('visibilitychange', refreshWhenVisible)
             window.removeEventListener('scroll', handleScroll)
         }
     }, [supabase])
@@ -225,7 +221,7 @@ export default function EkrafStoreClient() {
                     name: cleanVariantName,
                     price: item.price,
                     priceLabel: `Rp ${item.price.toLocaleString('id-ID')}`,
-                    isPopular: item.sales_count >= 5 || item.name.toLowerCase().includes('1 bulan'),
+                    isPopular: Boolean(item.is_popular) || item.name.toLowerCase().includes('1 bulan'),
                     stock: item.stock
                 }
 
@@ -272,7 +268,8 @@ export default function EkrafStoreClient() {
         brandTitle: string,
         variant: ProductVariant & { dbProductId?: string; stock: number }
     ) => {
-        if (variant.stock <= 0) return
+        // Item katalog cadangan (tanpa ID database) tidak bisa dipesan online.
+        if (variant.stock <= 0 || !variant.dbProductId) return
 
         const savedCart = localStorage.getItem('himatifa_cart')
         const currentCart = savedCart ? JSON.parse(savedCart) : []
@@ -319,7 +316,9 @@ export default function EkrafStoreClient() {
             const res = await fetch('/api/cs-chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ messages: updatedMessages })
+                body: JSON.stringify({
+                    messages: updatedMessages.slice(-12).map((m) => ({ sender: m.sender, text: m.text }))
+                })
             })
 
             const data = await res.json()
@@ -561,6 +560,13 @@ export default function EkrafStoreClient() {
                     </div>
                 </div>
 
+                {!isLoadingCatalog && dbProducts.length === 0 && (
+                    <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+                        Katalog live sedang tidak dapat dimuat. Harga di bawah hanya referensi — silakan pesan melalui
+                        CS/WhatsApp admin (0877-6272-8979).
+                    </div>
+                )}
+
                 {isLoadingCatalog ? (
                     <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-slate-500">
                         <Loader2 className="size-7 animate-spin text-blue-600 mb-2" />
@@ -618,7 +624,8 @@ export default function EkrafStoreClient() {
 
                                         <div className="mt-3.5 space-y-2">
                                             {product.variants.map((v) => {
-                                                const isOutOfStock = v.stock <= 0
+                                                const isCatalogOnly = !v.dbProductId
+                                                const isOutOfStock = v.stock <= 0 || isCatalogOnly
                                                 return (
                                                     <div
                                                         key={v.dbProductId || v.name}
@@ -644,7 +651,7 @@ export default function EkrafStoreClient() {
                                                                     {v.priceLabel}
                                                                 </p>
                                                                 <span className="text-[10px] text-slate-400">
-                                                                    {isOutOfStock ? '• Habis' : `• Sisa ${v.stock}`}
+                                                                    {isCatalogOnly ? '• Pesan via admin' : isOutOfStock ? '• Habis' : `• Sisa ${v.stock}`}
                                                                 </span>
                                                             </div>
                                                         </div>
@@ -652,7 +659,7 @@ export default function EkrafStoreClient() {
                                                         <button
                                                             onClick={() => handleAddToCart(product.title, v)}
                                                             disabled={isOutOfStock}
-                                                            title={isOutOfStock ? 'Slot Habis' : 'Tambahkan ke Keranjang'}
+                                                            title={isCatalogOnly ? 'Katalog offline — pesan via WhatsApp admin' : isOutOfStock ? 'Slot Habis' : 'Tambahkan ke Keranjang'}
                                                             className="grid size-8 shrink-0 place-items-center rounded-lg bg-blue-600 text-white shadow-2xs transition hover:bg-blue-500 active:scale-95 disabled:bg-slate-300 cursor-pointer disabled:cursor-not-allowed"
                                                         >
                                                             <ShoppingCart className="size-3.5" />

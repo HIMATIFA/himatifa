@@ -1,220 +1,136 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { cookies, headers } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
-import { createClient } from '../utils/supabase/server'
-
-const roleRedirects: Record<string, string> = {
-    admin: '/admin',
-    sekum: '/sekum/surat',
-    bendum: '/bendum/kas',
-    adminekraf: '/adminekraf',
-}
-
-const MAX_ATTEMPTS = 3
-const LOCKOUT_DURATION_MS = 5 * 60 * 1000
-const RL_COOKIE_NAME = 'himatifa_login_rl'
-
-interface RateLimitEntry {
-    attempts: number
-    lockedUntil: number
-    lastAttempt: number
-}
-
-// In-memory store untuk proteksi brute-force per IP dan per email
-const globalForRateLimit = globalThis as unknown as {
-    __himatifaLoginRL?: Map<string, RateLimitEntry>
-}
-const rateLimitStore =
-    globalForRateLimit.__himatifaLoginRL ??
-    (globalForRateLimit.__himatifaLoginRL = new Map<string, RateLimitEntry>())
+import { LOGIN_MAX_ATTEMPTS } from '@/lib/auth/constants'
+import { consumeRateLimit, formatRetryAfter, peekRateLimit, RATE_LIMITS, resetRateLimit } from '@/lib/security/rate-limit'
+import { getClientIp, hashIdentifier } from '@/lib/security/request'
+import { normalizeRole, safeNextPath } from '@/lib/security/roles'
+import { loginSchema } from '@/lib/security/validation'
+import { getSupabasePublicKey, getSupabaseUrl } from '@/lib/supabase/config'
+import { createClient } from '@/lib/supabase/server'
 
 export interface LoginActionState {
     error: string
     lockedUntil?: number
     remainingAttempts?: number
     attempts?: number
+    maxAttempts?: number
 }
 
-function getActiveEntry(key: string, now: number): RateLimitEntry {
-    const existing = rateLimitStore.get(key)
-    if (!existing) return { attempts: 0, lockedUntil: 0, lastAttempt: 0 }
+const GENERIC_FAILURE = 'Email atau kata sandi salah.'
 
-    if (
-        (existing.lockedUntil > 0 && now >= existing.lockedUntil) ||
-        (existing.lastAttempt > 0 && now - existing.lastAttempt > 15 * 60 * 1000)
-    ) {
-        rateLimitStore.delete(key)
-        return { attempts: 0, lockedUntil: 0, lastAttempt: 0 }
-    }
-
-    return existing
-}
-
-async function getClientIp(): Promise<string> {
-    const h = await headers()
-    const forwarded = h.get('x-forwarded-for')
-    if (forwarded) return forwarded.split(',')[0].trim()
-    return h.get('x-real-ip') || 'unknown-ip'
+/** Jeda bertahap untuk memperlambat brute-force (maks 2 detik). */
+function failureDelay(attempt: number) {
+    return new Promise((resolve) => setTimeout(resolve, Math.min(2000, 300 + attempt * 300)))
 }
 
 export async function loginAction(
-    prevState: LoginActionState | null,
+    _prevState: LoginActionState | null,
     formData: FormData
 ): Promise<LoginActionState> {
-    const now = Date.now()
-
-    // 1. Proteksi Honeypot anti-bot otomatis
-    const honeypot = (formData.get('website') as string || '').trim()
-    if (honeypot) {
-        return {
-            error: 'Permintaan login ditolak oleh sistem keamanan.',
-        }
-    }
-
-    const email = (formData.get('email') as string || '').trim().toLowerCase()
-    const password = (formData.get('password') as string || '')
-
-    const clientIp = await getClientIp()
-    const ipKey = `ip:${clientIp}`
-    const emailKey = email ? `email:${email}` : ''
-
-    // 2. Cek cookie rate-limit sebagai cadangan lintas instance
-    const cookieStore = await cookies()
-    let cookieEntry: RateLimitEntry = { attempts: 0, lockedUntil: 0, lastAttempt: 0 }
-    try {
-        const rawCookie = cookieStore.get(RL_COOKIE_NAME)?.value
-        if (rawCookie) {
-            const parsed = JSON.parse(rawCookie)
-            if (parsed.lockedUntil > now) {
-                cookieEntry = parsed
-            } else if (parsed.lastAttempt && now - parsed.lastAttempt <= 15 * 60 * 1000) {
-                cookieEntry = parsed
-            }
-        }
-    } catch {
-        // Abaikan cookie rusak
-    }
-
-    const ipEntry = getActiveEntry(ipKey, now)
-    const emailEntry = emailKey ? getActiveEntry(emailKey, now) : { attempts: 0, lockedUntil: 0, lastAttempt: 0 }
-
-    const activeLockedUntil = Math.max(
-        ipEntry.lockedUntil,
-        emailEntry.lockedUntil,
-        cookieEntry.lockedUntil
-    )
-
-    if (activeLockedUntil > now) {
-        const remainingSec = Math.ceil((activeLockedUntil - now) / 1000)
-        const mins = Math.floor(remainingSec / 60)
-        const secs = remainingSec % 60
-        return {
-            error: `Terlalu banyak percobaan login gagal. Akses diblokir sementara (${mins}m ${String(secs).padStart(2, '0')}d).`,
-            lockedUntil: activeLockedUntil,
-            remainingAttempts: 0,
-            attempts: MAX_ATTEMPTS,
-        }
-    }
-
-    if (!email || !password) {
-        return { error: 'Email dan kata sandi wajib diisi.' }
-    }
-
-    const supabase = await createClient()
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-        email,
-        password,
+    const parsed = loginSchema.safeParse({
+        email: formData.get('email'),
+        password: formData.get('password'),
+        website: formData.get('website') ?? '',
+        next: (formData.get('next') as string | null) || undefined,
     })
 
-    if (authError || !authData.user || !authData.session) {
-        console.error('LOGIN AUTH ERROR:', authError?.message)
-
-        const nextAttempts =
-            Math.max(ipEntry.attempts, emailEntry.attempts, cookieEntry.attempts) + 1
-        const isNowLocked = nextAttempts >= MAX_ATTEMPTS
-        const lockedUntil = isNowLocked ? now + LOCKOUT_DURATION_MS : 0
-
-        const updatedEntry: RateLimitEntry = {
-            attempts: nextAttempts,
-            lockedUntil,
-            lastAttempt: now,
+    if (!parsed.success) {
+        const honeypotHit = parsed.error.issues.some((i) => i.path[0] === 'website')
+        return {
+            error: honeypotHit ? 'Permintaan login ditolak oleh sistem keamanan.' : 'Email dan kata sandi wajib diisi dengan benar.',
+            maxAttempts: LOGIN_MAX_ATTEMPTS,
         }
+    }
 
-        rateLimitStore.set(ipKey, updatedEntry)
-        if (emailKey) rateLimitStore.set(emailKey, updatedEntry)
+    const { email, password, next } = parsed.data
+    const ipKey = hashIdentifier('ip', getClientIp(await headers()))
+    const accountKey = hashIdentifier('login-email', email)
 
-        cookieStore.set(RL_COOKIE_NAME, JSON.stringify(updatedEntry), {
-            httpOnly: true,
-            sameSite: 'lax',
-            secure: process.env.NODE_ENV === 'production',
-            maxAge: 15 * 60,
-            path: '/',
-        })
+    // 1. Tolak lebih awal bila IP atau akun sedang dikunci (rate limit terdistribusi).
+    const [ipState, accountState] = await Promise.all([
+        peekRateLimit(RATE_LIMITS.loginIp, ipKey),
+        peekRateLimit(RATE_LIMITS.loginAccount, accountKey),
+    ])
+    if (!ipState.allowed || !accountState.allowed) {
+        const retryAfter = Math.max(ipState.retryAfterSeconds, accountState.retryAfterSeconds)
+        return {
+            error: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${formatRetryAfter(retryAfter)}.`,
+            lockedUntil: Date.now() + retryAfter * 1000,
+            remainingAttempts: 0,
+            attempts: LOGIN_MAX_ATTEMPTS,
+            maxAttempts: LOGIN_MAX_ATTEMPTS,
+        }
+    }
 
-        await new Promise((r) => setTimeout(r, Math.min(2000, nextAttempts * 450)))
+    // 2. Autentikasi.
+    const supabase = await createClient()
+    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({ email, password })
 
-        if (isNowLocked) {
+    if (authError || !authData.user || !authData.session) {
+        const [, account] = await Promise.all([
+            consumeRateLimit(RATE_LIMITS.loginIp, ipKey),
+            consumeRateLimit(RATE_LIMITS.loginAccount, accountKey),
+        ])
+        await failureDelay(account.hits)
+        console.warn('[auth] login gagal', { reason: authError?.code ?? authError?.status ?? 'unknown' })
+
+        if (!account.allowed || account.remaining === 0) {
             return {
-                error: 'Percobaan login gagal. Akses login diblokir.',
-                lockedUntil,
+                error: `Percobaan login gagal terlalu sering. Akses diblokir ${formatRetryAfter(account.retryAfterSeconds || RATE_LIMITS.loginAccount.windowSeconds)}.`,
+                lockedUntil: Date.now() + (account.retryAfterSeconds || RATE_LIMITS.loginAccount.windowSeconds) * 1000,
                 remainingAttempts: 0,
-                attempts: nextAttempts,
+                attempts: LOGIN_MAX_ATTEMPTS,
+                maxAttempts: LOGIN_MAX_ATTEMPTS,
             }
         }
-
-        const remaining = MAX_ATTEMPTS - nextAttempts
         return {
-            error: `Email atau kata sandi salah.`,
-            remainingAttempts: remaining,
-            attempts: nextAttempts,
+            error: GENERIC_FAILURE,
+            remainingAttempts: account.remaining,
+            attempts: account.hits,
+            maxAttempts: LOGIN_MAX_ATTEMPTS,
         }
     }
 
-    const authedSupabase = createServerClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-            global: {
-                headers: {
-                    Authorization: `Bearer ${authData.session.access_token}`,
-                },
-            },
-            cookies: {
-                getAll() { return [] },
-                setAll() {},
-            },
-        }
-    )
+    // 3. Otorisasi: hanya akun yang terdaftar di `profiles` dengan role valid.
+    //    Cookie sesi baru belum terbaca di request yang sama, jadi pakai access token.
+    const authed = createServerClient(getSupabaseUrl(), getSupabasePublicKey(), {
+        global: { headers: { Authorization: `Bearer ${authData.session.access_token}` } },
+        cookies: { getAll: () => [], setAll: () => {} },
+    })
+    const [{ data: profile }, { data: policy }] = await Promise.all([
+        authed.from('profiles').select('role').eq('id', authData.user.id).maybeSingle(),
+        authed.rpc('staff_security_policy'),
+    ])
+    const role = normalizeRole(profile?.role)
 
-    const { data: profile, error: profileError } = await authedSupabase
-        .from('profiles')
-        .select('role')
-        .eq('id', authData.user.id)
-        .single()
-
-    if (profileError || !profile) {
-        console.error('PROFILE QUERY ERROR:', profileError)
+    if (!role) {
         await supabase.auth.signOut()
-        return { error: 'Data hak akses pengurus tidak ditemukan. Hubungi Admin.' }
+        return { error: 'Akun ini tidak memiliki hak akses pengurus. Hubungi Admin.', maxAttempts: LOGIN_MAX_ATTEMPTS }
     }
 
-    rateLimitStore.delete(ipKey)
-    if (emailKey) rateLimitStore.delete(emailKey)
-    cookieStore.delete(RL_COOKIE_NAME)
-
-    const targetPath = roleRedirects[profile.role] || '/admin'
-
+    await resetRateLimit(RATE_LIMITS.loginAccount, accountKey)
     revalidatePath('/', 'layout')
-    redirect(targetPath)
+
+    // 4. MFA: akun dengan faktor terverifikasi wajib verifikasi kode (AAL2).
+    const hasVerifiedFactor = (authData.user.factors ?? []).some((f) => f.status === 'verified')
+    const destination = safeNextPath(next, role)
+    if (hasVerifiedFactor) {
+        redirect(`/login/mfa?next=${encodeURIComponent(destination)}`)
+    }
+    if ((policy as { requireMfaForStaff?: boolean } | null)?.requireMfaForStaff) {
+        redirect('/login/mfa/setup?wajib=1')
+    }
+    redirect(destination)
 }
 
 export async function logoutAction() {
     const supabase = await createClient()
-    await supabase.auth.signOut()
-
+    // scope 'global': cabut semua refresh token akun ini di semua perangkat.
+    await supabase.auth.signOut({ scope: 'global' })
     revalidatePath('/', 'layout')
     redirect('/login')
 }

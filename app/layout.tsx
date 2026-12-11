@@ -1,6 +1,9 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import { headers } from 'next/headers'
 import { Plus_Jakarta_Sans, Geist_Mono } from 'next/font/google'
+import { PageViewTracker } from '@/components/analytics/PageViewTracker'
+import { JsonLd } from '@/components/seo/JsonLd'
 import './globals.css'
 
 const jakarta = Plus_Jakarta_Sans({
@@ -79,11 +82,15 @@ export const viewport: Viewport = {
     ],
 }
 
-export default function RootLayout({
+export default async function RootLayout({
                                        children,
                                    }: Readonly<{
     children: React.ReactNode
 }>) {
+    // Membaca nonce CSP dari proxy.ts. Ini juga membuat semua halaman dirender
+    // dinamis (wajib untuk CSP berbasis nonce: tiap respons punya nonce unik).
+    const nonce = (await headers()).get('x-nonce') ?? undefined
+
     const websiteSchema = {
         '@context': 'https://schema.org',
         '@type': 'WebSite',
@@ -95,13 +102,11 @@ export default function RootLayout({
     return (
         <html lang="id" className={`${jakarta.variable} ${geistMono.variable} bg-[#f4f8fc]`}>
         <head>
-            <script
-                type="application/ld+json"
-                dangerouslySetInnerHTML={{ __html: JSON.stringify(websiteSchema) }}
-            />
+            <JsonLd data={websiteSchema} nonce={nonce} />
         </head>
         <body className={`${jakarta.className} font-sans antialiased`}>
         {children}
+        <PageViewTracker />
         {process.env.NODE_ENV === 'production' && <Analytics />}
         </body>
         </html>

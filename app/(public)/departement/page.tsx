@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import Link from 'next/link'
-import { createBrowserClient } from '@supabase/ssr'
+import { getPublicClient } from '@/lib/supabase/public'
 import {
     motion,
     useScroll,
@@ -34,7 +34,6 @@ type DepartmentKey = 'PSDM' | 'MEDKOMINFO' | 'EKRAF' | 'KEPSOS' | 'DEPLU'
 interface PengurusSupabase {
     id: string
     name: string
-    nim: string
     angkatan: string
     role: string
     division: string
@@ -198,10 +197,7 @@ export default function DepartmentPage() {
 
     const supabase = useMemo(
         () =>
-            createBrowserClient(
-                process.env.NEXT_PUBLIC_SUPABASE_URL!,
-                process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
-            ),
+            getPublicClient(),
         []
     )
 
@@ -210,7 +206,8 @@ export default function DepartmentPage() {
             setIsLoading(true)
             const { data, error } = await supabase
                 .from('bph_members')
-                .select('*')
+                // Kolom eksplisit: NIM pengurus tidak pernah dikirim ke publik.
+                .select('id, name, angkatan, role, division, period, status, image')
                 .neq('status', 'Demisioner')
                 .order('created_at', { ascending: true })
 
