@@ -18,7 +18,7 @@ jobs:
   verify:
     name: Typecheck · Lint · Test · Build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -55,3 +55,17 @@ jobs:
           # (ditangani aplikasi), tidak menunggu timeout. Build tidak butuh Supabase.
           NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+
+      # E2E browser nyata (Chrome bawaan runner) terhadap build di atas + gateway PGlite
+      # yang menjalankan migration repo: pendaftaran acara, checkout QRIS dinamis (QR
+      # didekode & CRC dicek), tracker, maintenance SSR, tanpa error JS/CSP.
+      - name: E2E (Chrome headless + PGlite)
+        run: pnpm test:e2e
+
+      - name: Artefak E2E (bila gagal)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-artifacts
+          path: tests/e2e/.artifacts/
+          retention-days: 7

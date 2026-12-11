@@ -31,3 +31,6 @@ next-env.d.ts
 !.vscode/extensions.json
 Thumbs.db
 *.log
+
+# Artefak uji E2E (log proses, tangkapan layar)
+/tests/e2e/.artifacts/
