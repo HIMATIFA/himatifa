@@ -44,6 +44,7 @@ import {
     people,
     faqData,
 } from '../data'
+import { isKompasianaUrl } from '@/lib/content/berita-shared'
 
 interface CounterProps {
     target: number
@@ -858,7 +859,7 @@ export default function HomeClient() {
                     ) : latestNews.length > 0 ? (
                         <div className="grid gap-6 md:grid-cols-3">
                             {latestNews.map((article, i) => {
-                                const isKompasiana = article.link?.toLowerCase().includes('kompasiana.com')
+                                const isKompasiana = isKompasianaUrl(article.link ?? null)
 
                                 return (
                                     <motion.article
