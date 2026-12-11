@@ -276,7 +276,8 @@ noErrors(from, 'Presensi publik')
 
 // ---------------------------------------------------------------- 12. Media: unggah gambar → daftar → hapus
 from = t.events.length
-const png = path.join(os.tmpdir(), `himatifa-e2e-${process.pid}.png`)
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'himatifa-e2e-media-'))
+const png = path.join(tmpDir, 'pixel.png')
 fs.writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
 await go('/admin/media')
 const doc = await send('DOM.getDocument', { depth: -1, pierce: true })
@@ -284,7 +285,7 @@ const node = await send('DOM.querySelector', { nodeId: doc.result.root.nodeId, s
 await send('DOM.setFileInputFiles', { nodeId: node.result.nodeId, files: [png] })
 const uploaded = await waitUntil(function () { return [...document.querySelectorAll('img')].some((i) => /storage\/v1\/object\/public\//.test(i.src)) }, 10000)
 check('Media: gambar terunggah & tampil di galeri', uploaded)
-fs.rmSync(png, { force: true })
+fs.rmSync(tmpDir, { recursive: true, force: true })
 noErrors(from, 'Media')
 
 // ---------------------------------------------------------------- 13. Audit & analitik

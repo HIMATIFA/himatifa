@@ -205,7 +205,7 @@ async function handleStorage(req, url, role) {
     if (role === 'anon') return [403, { statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }]
     if (req.method === 'POST' && objects.has(m[1]) && req.headers['x-upsert'] !== 'true') return [400, { statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }]
     let bytes = await readRaw(req), type = req.headers['content-type'] || 'application/octet-stream'
-    const boundary = type.match(/multipart\/form-data;\s*boundary=(.+)$/)?.[1]
+    const boundary = type.startsWith('multipart/form-data') ? type.split('boundary=')[1]?.trim() : undefined
     if (boundary) {
       // FormData (browser): ambil bagian berkas (bagian dengan Content-Type) dari multipart.
       const text = bytes.toString('latin1')
