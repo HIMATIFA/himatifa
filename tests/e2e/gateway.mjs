@@ -141,7 +141,8 @@ const server = http.createServer(async (req, res) => {
     return send(404, { code: 'PGRST000', message: 'tidak didukung oleh gateway E2E: ' + req.method + ' ' + url.pathname })
   } catch (err) {
     const e = pgError(err)
-    console.log('[gateway] error', req.method, url.pathname + url.search, '→', e.body.message)
+    // Escape JSON: path & pesan galat berasal dari request, jangan sampai menyisipkan baris log.
+    console.log('[gateway] error', JSON.stringify({ method: req.method, path: url.pathname + url.search, message: e.body.message }))
     return send(e.status, e.body)
   }
 })

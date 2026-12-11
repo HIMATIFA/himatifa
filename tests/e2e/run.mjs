@@ -29,7 +29,8 @@ await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'
 await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
 
 let pass = 0, fail = 0
-const check = (name, cond, info = '') => { if (cond) { pass++; console.log('PASS ', name) } else { fail++; console.log('FAIL ', name, info) } }
+// Nilai dari halaman/DB di-escape (JSON) agar tidak bisa menyisipkan baris log palsu.
+const check = (name, cond, info = '') => { if (cond) { pass++; console.log('PASS ', name) } else { fail++; console.log('FAIL ', name, JSON.stringify(String(info))) } }
 const problems = (from) => events.slice(from).flatMap((e) => {
   // /_vercel/insights hanya ada di hosting Vercel (Vercel Analytics), bukan bug aplikasi.
   if (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/_vercel\/insights/.test(e.params.entry.text + (e.params.entry.url ?? ''))) return [`[log] ${e.params.entry.text} ${e.params.entry.url ?? ''}`]
@@ -40,9 +41,31 @@ const problems = (from) => events.slice(from).flatMap((e) => {
 async function go(path) { const from = events.length; await send('Page.navigate', { url: BASE + path }); await waitFor('document.readyState === "complete"'); await sleep(900); return from }
 async function waitFor(expr, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { try { if (await evaluate(expr)) return true } catch {} await sleep(200) } return false }
 async function shot(name) { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.result.data, 'base64')) }
+// Panggil fungsi di halaman dengan argumen terpisah (Runtime.callFunctionOn): data tidak
+// pernah disisipkan ke dalam teks kode yang dieksekusi.
+async function call(fn, ...args) {
+  const global = await send('Runtime.evaluate', { expression: 'globalThis' })
+  const res = await send('Runtime.callFunctionOn', {
+    functionDeclaration: fn.toString(),
+    objectId: global.result.result.objectId,
+    arguments: args.map((value) => ({ value })),
+    awaitPromise: true,
+    returnByValue: true,
+  })
+  if (res.result?.exceptionDetails) throw new Error('call: ' + (res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text))
+  return res.result?.result?.value
+}
 // isi input React (setter native + event input)
-const fill = (selector, value) => evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype; Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, ${JSON.stringify(value)}); el.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
-const clickText = (text, tag = 'button') => evaluate(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(tag)})].find((b) => b.textContent.trim().includes(${JSON.stringify(text)})); if (!el) return false; el.click(); return true })()`)
+const fill = (selector, value) => call(function (selector, value) {
+  const el = document.querySelector(selector); if (!el) return false
+  const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
+  el.dispatchEvent(new Event('input', { bubbles: true })); return true
+}, selector, value)
+const clickText = (text, tag = 'button') => call(function (text, tag) {
+  const el = [...document.querySelectorAll(tag)].find((b) => b.textContent.trim().includes(text)); if (!el) return false
+  el.click(); return true
+}, text, tag)
 
 // ---------------------------------------------------------------- 1. Profil situs (footer & kontak)
 let from = await go('/contact')
@@ -67,7 +90,15 @@ check('Events: kuota tampil "0 / 2 pendaftar"', await waitFor(`document.body.inn
 // 3 agenda publik: 2 akan datang (bisa daftar) + 1 selesai (tanpa tombol daftar).
 check('Events: tombol "Daftar Acara" hanya untuk 2 agenda aktif', (await evaluate(`[...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Daftar Acara')).length`)) === 2)
 async function openRegister(title) {
-  return evaluate(`(() => { const h = [...document.querySelectorAll('h3,h2')].find((x) => x.textContent.includes(${JSON.stringify(title)})); let n = h; for (let i = 0; i < 8 && n; i++) { const b = [...n.querySelectorAll('button')].find((b) => b.textContent.includes('Daftar Acara')); if (b) { b.click(); return true } n = n.parentElement } return false })()`)
+  return call(function (title) {
+    let n = [...document.querySelectorAll('h3,h2')].find((x) => x.textContent.includes(title))
+    for (let i = 0; i < 8 && n; i++) {
+      const b = [...n.querySelectorAll('button')].find((b) => b.textContent.includes('Daftar Acara'))
+      if (b) { b.click(); return true }
+      n = n.parentElement
+    }
+    return false
+  }, title)
 }
 async function submitRegistration(name, nim, wa) {
   await waitFor(`!!document.querySelector('input[name="fullName"]')`)
