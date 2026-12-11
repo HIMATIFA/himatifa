@@ -121,7 +121,7 @@ start('next', process.execPath, ['node_modules/next/dist/bin/next', 'start', '-p
     RATE_LIMIT_SECRET: 'e2e-rate-limit-secret-0123456789abcdef',
     NEXT_TELEMETRY_DISABLED: '1',
 })
-await waitFor('next', async () => (await fetch(`http://localhost:${APP_PORT}/robots.txt`)).ok)
+await waitFor('next', async () => (await fetch(`http://localhost:${APP_PORT}/api/health`)).ok)
 
 log('menyalakan Chrome headless…')
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'himatifa-e2e-'))
