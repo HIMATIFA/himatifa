@@ -8,10 +8,11 @@ const SHOW_TECHNICAL_DETAILS = process.env.NODE_ENV !== 'production'
 
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string }
-  reset: () => void
+  /** Next 16.5+: render ulang segmen sekaligus mengambil ulang data server. */
+  retry: () => void
 }) {
   useEffect(() => {
     console.error('Runtime Error caught by app/error.tsx:', SHOW_TECHNICAL_DETAILS ? error : error.digest ?? 'tanpa digest')
@@ -66,7 +67,7 @@ export default function GlobalError({
         {/* Action Buttons */}
         <div className="flex flex-col gap-3 p-6">
           <button
-            onClick={() => reset()}
+            onClick={() => retry()}
             className="group flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-bold text-white transition-all hover:bg-slate-800 hover:shadow-lg hover:shadow-slate-900/20 active:scale-95"
           >
             <RefreshCcw className="size-4 transition-transform group-hover:rotate-180 duration-500" />
