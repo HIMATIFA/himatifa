@@ -31,7 +31,8 @@ export function buildContentSecurityPolicy({ nonce, isDev, supabaseUrl, reportPa
         'default-src': ["'self'"],
         'script-src': ["'self'", `'nonce-${nonce}'`, "'strict-dynamic'", ...(isDev ? ["'unsafe-eval'"] : [])],
         'style-src': ["'self'", "'unsafe-inline'"],
-        'img-src': ["'self'", 'data:', 'blob:', 'https:'],
+        // Origin Supabase http hanya ada di lokal/E2E; di produksi (https) sudah tercakup `https:`.
+        'img-src': ["'self'", 'data:', 'blob:', 'https:', ...supabaseOrigins(supabaseUrl).filter((o) => o.startsWith('http:'))],
         'font-src': ["'self'", 'data:'],
         'media-src': ["'self'", 'blob:'],
         'connect-src': connect,
