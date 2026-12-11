@@ -140,11 +140,21 @@ await waitFor('chrome', async () => {
 })
 
 log('menjalankan skenario…')
-const result = spawnSync(process.execPath, ['tests/e2e/run.mjs'], {
-    cwd: ROOT,
-    stdio: 'inherit',
-    env: { ...process.env, E2E_BASE_URL: `http://localhost:${APP_PORT}`, E2E_CDP_URL: `http://127.0.0.1:${CDP_PORT}` },
-})
+// Urutan penting: dashboard memakai data yang dibuat skenario publik (mis. pesanan QRIS).
+let status = 0
+for (const script of ['tests/e2e/run.mjs', 'tests/e2e/dashboard.mjs']) {
+    const result = spawnSync(process.execPath, [script], {
+        cwd: ROOT,
+        stdio: 'inherit',
+        env: { ...process.env, E2E_BASE_URL: `http://localhost:${APP_PORT}`, E2E_CDP_URL: `http://127.0.0.1:${CDP_PORT}` },
+    })
+    if (result.status !== 0) status = result.status ?? 1
+}
 cleanup()
-fs.rmSync(profile, { recursive: true, force: true })
-process.exit(result.status ?? 1)
+try {
+    // Di Windows Chrome bisa masih memegang berkas profil sesaat setelah dihentikan.
+    fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 })
+} catch (err) {
+    log(`profil Chrome sementara tidak terhapus (${err.code}); diabaikan`)
+}
+process.exit(status)

@@ -1,71 +1,11 @@
 // E2E browser nyata (Chrome headless via CDP) terhadap build produksi + gateway PGlite.
 // Dijalankan oleh tests/e2e/ci.mjs (`pnpm test:e2e`), yang menyiapkan semua prosesnya.
-import fs from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
+import fs from 'node:fs'
+import { BASE, OUT, connect, dbq, sleep } from './lib.mjs'
 
-const OUT = path.join(path.dirname(fileURLToPath(import.meta.url)), '.artifacts')
-fs.mkdirSync(OUT, { recursive: true })
-const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:3100'
-const DEBUG = process.env.E2E_CDP_URL ?? 'http://127.0.0.1:9333'
-const INSPECTOR = process.env.E2E_INSPECTOR_URL ?? 'http://127.0.0.1:54329'
-
-const page = (await (await fetch(`${DEBUG}/json/list`)).json()).find((t) => t.type === 'page')
-const ws = new WebSocket(page.webSocketDebuggerUrl)
-await new Promise((r, j) => { ws.onopen = r; ws.onerror = j })
-let seq = 0; const pending = new Map(); const events = []
-ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pending.has(d.id)) { pending.get(d.id)(d); pending.delete(d.id) } else if (d.method) events.push(d) }
-const send = (method, params = {}) => new Promise((r) => { const id = ++seq; pending.set(id, r); ws.send(JSON.stringify({ id, method, params })) })
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-const evaluate = async (expression) => {
-  const res = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
-  if (res.result?.exceptionDetails) throw new Error('eval: ' + (res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text))
-  return res.result?.result?.value
-}
-const dbq = async (sql, params = []) => (await fetch(INSPECTOR, { method: 'POST', body: JSON.stringify({ sql, params }) })).json()
-await send('Page.enable'); await send('Runtime.enable'); await send('Log.enable'); await send('Network.enable')
-await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
-
-let pass = 0, fail = 0
-// Nilai dari halaman/DB di-escape (JSON) agar tidak bisa menyisipkan baris log palsu.
-const check = (name, cond, info = '') => { if (cond) { pass++; console.log('PASS ', name) } else { fail++; console.log('FAIL ', name, JSON.stringify(String(info))) } }
-const problems = (from) => events.slice(from).flatMap((e) => {
-  // /_vercel/insights hanya ada di hosting Vercel (Vercel Analytics), bukan bug aplikasi.
-  if (e.method === 'Log.entryAdded' && e.params.entry.level === 'error' && !/_vercel\/insights/.test(e.params.entry.text + (e.params.entry.url ?? ''))) return [`[log] ${e.params.entry.text} ${e.params.entry.url ?? ''}`]
-  if (e.method === 'Runtime.exceptionThrown') return [`[exception] ${e.params.exceptionDetails.exception?.description ?? e.params.exceptionDetails.text}`]
-  if (e.method === 'Runtime.consoleAPICalled' && e.params.type === 'error') return [`[console.error] ${e.params.args.map((a) => a.value ?? a.description).join(' ')}`]
-  return []
-})
-async function go(path) { const from = events.length; await send('Page.navigate', { url: BASE + path }); await waitFor('document.readyState === "complete"'); await sleep(900); return from }
-async function waitFor(expr, ms = 15000) { const t = Date.now(); while (Date.now() - t < ms) { try { if (await evaluate(expr)) return true } catch {} await sleep(200) } return false }
-async function shot(name) { const r = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(`${OUT}/${name}.png`, Buffer.from(r.result.data, 'base64')) }
-// Panggil fungsi di halaman dengan argumen terpisah (Runtime.callFunctionOn): data tidak
-// pernah disisipkan ke dalam teks kode yang dieksekusi.
-async function call(fn, ...args) {
-  const global = await send('Runtime.evaluate', { expression: 'globalThis' })
-  const res = await send('Runtime.callFunctionOn', {
-    functionDeclaration: fn.toString(),
-    objectId: global.result.result.objectId,
-    arguments: args.map((value) => ({ value })),
-    awaitPromise: true,
-    returnByValue: true,
-  })
-  if (res.result?.exceptionDetails) throw new Error('call: ' + (res.result.exceptionDetails.exception?.description ?? res.result.exceptionDetails.text))
-  return res.result?.result?.value
-}
-// isi input React (setter native + event input)
-const fill = (selector, value) => call(function (selector, value) {
-  const el = document.querySelector(selector); if (!el) return false
-  const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
-  Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, value)
-  el.dispatchEvent(new Event('input', { bubbles: true })); return true
-}, selector, value)
-const clickText = (text, tag = 'button') => call(function (text, tag) {
-  const el = [...document.querySelectorAll(tag)].find((b) => b.textContent.trim().includes(text)); if (!el) return false
-  el.click(); return true
-}, text, tag)
+const { send, events, evaluate, call, check, problems, waitFor, go, shot, fill, clickText, summary } = await connect()
 
 // ---------------------------------------------------------------- 1. Profil situs (footer & kontak)
 let from = await go('/contact')
@@ -178,5 +118,4 @@ check('Tracker: area admin/login & kode pesanan tidak tersimpan', adminViews[0].
 const orderView = await dbq(`select count(*)::int as n from public.page_views where path = '/ekrafstore/orders/:kode'`)
 check('Tracker: halaman pesanan disamarkan jadi /ekrafstore/orders/:kode', orderView[0].n >= 1)
 
-console.log(`\nHASIL: ${pass} lulus, ${fail} gagal`)
-ws.close(); process.exit(fail ? 1 : 0)
+process.exit(summary('HASIL PUBLIK') ? 1 : 0)
