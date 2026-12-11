@@ -74,6 +74,22 @@ interface PengurusForm {
     image: string
 }
 
+/**
+ * Sumber pratinjau dari teks yang diketik admin. URL disusun ulang dengan skema
+ * konstan (https:// atau path lokal "/"), sehingga input tidak pernah dapat
+ * menentukan skema (mis. javascript:/data:). Selain itu: avatar bawaan.
+ */
+function previewImageSrc(raw: string): string {
+    if (raw.startsWith('/') && !raw.startsWith('//')) return '/' + raw.slice(1).replace(/[^A-Za-z0-9/_.~%-]/g, '')
+    try {
+        const url = new URL(raw)
+        if (url.protocol === 'https:') return 'https://' + url.host + url.pathname + url.search
+    } catch {
+        // bukan URL valid
+    }
+    return defaultAvatar
+}
+
 function normalizeImageUrl(url: string | null | undefined): string {
     if (!url || !url.trim()) return defaultAvatar
     const trimmed = url.trim()
@@ -384,13 +400,10 @@ export default function AdminBPHPage() {
 
     // Pratinjau hanya dari blob: (berkas lokal) atau sumber gambar yang lolos validasi
     // (path lokal / http(s)); selain itu memakai avatar bawaan.
-    const typedImage = normalizeImageUrl(formData.image)
     const modalPreviewImage =
         uploadMode === 'file' && previewFileUrl?.startsWith('blob:')
             ? previewFileUrl
-            : /^https:\/\/[^\s"'<>]+$/i.test(typedImage) || /^\/[^/\s"'<>][^\s"'<>]*$/.test(typedImage)
-              ? typedImage
-              : defaultAvatar
+            : previewImageSrc(normalizeImageUrl(formData.image))
 
     return (
         <div className="space-y-6">
