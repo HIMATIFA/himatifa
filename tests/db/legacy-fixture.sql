@@ -76,3 +76,68 @@ insert into storage.buckets (id, name, public) values ('sekum-arsip', 'sekum-ars
 create policy "Public Access" on storage.objects for select using (bucket_id = 'sekum-arsip');
 create policy "allow all uploads" on storage.objects for insert with check (true);
 create policy "avatars read" on storage.objects for select using (bucket_id = 'avatars');
+
+-- Objek lama yang ditemukan di production (2026-12-11), disalin apa adanya:
+-- trigger stok AFTER yang memotong stok saat 'Selesai' (bentrok dengan trigger
+-- stok baru → stok terpotong dua kali), trigger auth.users yang membuat profil
+-- dengan role dari user_metadata (default 'adminekraf'), dan helper role lama.
+create or replace function public.handle_ekraf_order_stock() returns trigger
+language plpgsql security definer as $$
+begin
+  if (tg_op = 'INSERT') then
+    if new.status = 'Selesai' and new.product_id is not null then
+      update public.ekraf_products set stock = greatest(0, stock - new.qty), sales_count = sales_count + new.qty where id = new.product_id;
+    end if;
+    return new;
+  end if;
+  if (tg_op = 'UPDATE') then
+    if old.status <> 'Selesai' and new.status = 'Selesai' and new.product_id is not null then
+      update public.ekraf_products set stock = greatest(0, stock - new.qty), sales_count = sales_count + new.qty where id = new.product_id;
+    elsif old.status = 'Selesai' and new.status <> 'Selesai' and new.product_id is not null then
+      update public.ekraf_products set stock = stock + old.qty, sales_count = greatest(0, sales_count - old.qty) where id = old.product_id;
+    end if;
+    return new;
+  end if;
+  return null;
+end;
+$$;
+create trigger trg_ekraf_order_stock after insert or update of status on public.ekraf_orders
+    for each row execute function public.handle_ekraf_order_stock();
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer as $$
+begin
+  insert into public.profiles (id, email, full_name, role)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', coalesce(new.raw_user_meta_data->>'role', 'adminekraf'));
+  return new;
+end;
+$$;
+create trigger on_auth_user_created after insert on auth.users
+    for each row execute function public.handle_new_user();
+
+create or replace function public.get_user_role() returns text
+language sql stable security definer set search_path to 'public' as $$
+  select 'anon'::text
+$$;
+grant all on function public.get_user_role() to anon, authenticated;
+
+-- Constraint & default lama di production yang bentrok dengan fitur baru:
+-- payment_method tanpa 'QRIS', device 'Smartphone' (bukan 'Mobile'),
+-- dan duration_seconds default 0 (pencatat durasi mengisi baris yang masih null).
+alter table public.ekraf_orders add constraint ekraf_orders_payment_method_check
+    check (payment_method = any (array['SeaBank', 'DANA', 'Tunai / QRIS']));
+
+create table public.page_views (
+    id uuid primary key default gen_random_uuid(),
+    path text not null,
+    page_title text,
+    category text default 'Halaman Utama',
+    visitor_id text not null,
+    session_id text not null,
+    referrer text default 'Akses Langsung (Direct URL)',
+    device text default 'Smartphone',
+    duration_seconds integer default 0,
+    created_at timestamptz not null default now(),
+    constraint page_views_device_check check (device = any (array['Smartphone', 'Desktop / PC', 'Tablet / iPad']))
+);
+insert into public.page_views (path, visitor_id, session_id, device) values ('/', 'v-lama', 's-lama', 'Smartphone');

@@ -461,6 +461,56 @@ describe('migration pada database production lama (legacy)', () => {
         expect(Number(res.rows[0].r.total)).toBe(15000)
     })
 
+    it('objek lama production dibersihkan: trigger stok lama, trigger profil otomatis, helper role lama', async () => {
+        const triggers = (await legacy.query<{ tgname: string }>(
+            `select tgname from pg_trigger where not tgisinternal and tgname in ('trg_ekraf_order_stock', 'on_auth_user_created')`)).rows
+        expect(triggers).toEqual([])
+        const fns = (await legacy.query<{ proname: string }>(
+            `select proname from pg_proc where pronamespace = 'public'::regnamespace
+               and proname in ('handle_ekraf_order_stock', 'handle_new_user', 'get_user_role')`)).rows
+        expect(fns).toEqual([])
+    })
+
+    it('akun baru (undangan) tidak otomatis mendapat role, termasuk lewat user_metadata', async () => {
+        const id = '99999999-0000-4000-8000-000000000001'
+        await legacy.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'penyusup@example.test', '{"role":"admin"}')`, [id])
+        const profile = await legacy.query(`select role from public.profiles where id = $1`, [id])
+        expect(profile.rows).toEqual([])
+    })
+
+    it('stok terpotong tepat sekali saat pesanan Selesai (tanpa trigger lama)', async () => {
+        const stock = async () => (await legacy.query<{ stock: number; sales_count: number }>(
+            `select stock, sales_count from public.ekraf_products where id = 1`)).rows[0]
+        const before = await stock()
+        const created = await asIdentity<{ r: { order_code: string } }>(legacy, service,
+            `select public.create_ekraf_order('Sari', '081234567898', 'sari@x.id', 'qris', '[{"product_id":"1","qty":2}]'::jsonb) as r`)
+        expect(created.error).toBeNull()
+        const code = created.rows[0].r.order_code
+        expect(code).toBeTruthy()
+        const done = await asIdentity(legacy, staff(USERS.adminekraf), `update public.ekraf_orders set status = 'Selesai' where order_code = '${code}'`)
+        expect(done.error).toBeNull()
+        const after = await stock()
+        expect(after.stock).toBe(before.stock - 2)
+        expect(after.sales_count).toBe(before.sales_count + 2)
+    })
+
+    it('pencatat kunjungan bekerja di tabel page_views lama (device Mobile, durasi terisi)', async () => {
+        const visitor = '0f8fad5b-d9cb-469f-a165-70867728950e'
+        const session = '7c9e6679-7425-40de-944b-e07fc1f90ae7'
+        const view = await asIdentity<{ id: string }>(legacy, service,
+            `select public.track_page_view('/events', 'Agenda', 'Agenda', '${visitor}', '${session}', null, 'Mobile') as id`)
+        expect(view.error).toBeNull()
+        const id = view.rows[0].id
+        const dur = await asIdentity(legacy, service, `select public.record_page_view_duration('${id}', '${visitor}', 42)`)
+        expect(dur.error).toBeNull()
+        const row = (await legacy.query<{ device: string; duration_seconds: number | null }>(
+            `select device, duration_seconds from public.page_views where id = $1`, [id])).rows[0]
+        expect(row).toEqual({ device: 'Mobile', duration_seconds: 42 })
+        const old = (await legacy.query<{ device: string; duration_seconds: number | null }>(
+            `select device, duration_seconds from public.page_views where visitor_id = 'v-lama'`)).rows[0]
+        expect(old).toEqual({ device: 'Mobile', duration_seconds: null })
+    })
+
     it('storage: bucket arsip jadi privat, policy generik terhapus, policy bucket lain tetap', async () => {
         const bucket = (await legacy.query<{ public: boolean }>(`select public from storage.buckets where id = 'sekum-arsip'`)).rows[0]
         expect(bucket.public).toBe(false)
