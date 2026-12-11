@@ -22,7 +22,6 @@ import {
     Upload
 } from 'lucide-react'
 import { compressImage } from '@/lib/media/compress-image'
-import { safeImageSrc } from '@/lib/content/berita-shared'
 
 const defaultAvatar = '/default.jpeg'
 
@@ -385,10 +384,13 @@ export default function AdminBPHPage() {
 
     // Pratinjau hanya dari blob: (berkas lokal) atau sumber gambar yang lolos validasi
     // (path lokal / http(s)); selain itu memakai avatar bawaan.
+    const typedImage = normalizeImageUrl(formData.image)
     const modalPreviewImage =
         uploadMode === 'file' && previewFileUrl?.startsWith('blob:')
             ? previewFileUrl
-            : safeImageSrc(normalizeImageUrl(formData.image)) ?? defaultAvatar
+            : /^https:\/\/[^\s"'<>]+$/i.test(typedImage) || /^\/[^/\s"'<>][^\s"'<>]*$/.test(typedImage)
+              ? typedImage
+              : defaultAvatar
 
     return (
         <div className="space-y-6">
