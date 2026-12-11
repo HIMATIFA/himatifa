@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 /** Hapus karakter kontrol (kecuali baris baru & tab) dan rapikan spasi tepi. */
 export function sanitizeText(value: unknown): string {

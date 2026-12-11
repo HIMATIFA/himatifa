@@ -34,6 +34,18 @@ const eslintConfig = defineConfig([
             ],
         },
     },
+    {
+        // Zod harus diimpor lewat lib/zod (mode jitless) agar tidak memicu pelanggaran CSP eval.
+        files: ['app/**/*.{ts,tsx}', 'components/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
+        ignores: ['lib/zod.ts'],
+        rules: {
+            // Nama aturan berbeda dari blok service-role di atas agar keduanya berlaku bersamaan.
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { paths: [{ name: 'zod', message: "Impor z dari '@/lib/zod' (mode jitless, aman untuk CSP)." }] },
+            ],
+        },
+    },
     globalIgnores(['.next/**', 'out/**', 'build/**', 'coverage/**', 'next-env.d.ts', 'node_modules/**']),
 ])
 
