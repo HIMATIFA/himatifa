@@ -20,7 +20,6 @@ import {
     XCircle,
     FileDown,
     Calendar,
-    Sparkles,
     Tag,
     Eye,
     ChevronRight,

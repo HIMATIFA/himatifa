@@ -30,7 +30,6 @@ import {
     Building2,
     Calendar,
     Award,
-    Copyright,
     ArrowRight
 } from 'lucide-react'
 

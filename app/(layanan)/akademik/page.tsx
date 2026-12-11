@@ -23,8 +23,6 @@ import {
     ChevronRight,
     Sparkles,
     Clock,
-    FileBadge,
-    ExternalLink
 } from 'lucide-react'
 
 // Steppers alur pengajuan
