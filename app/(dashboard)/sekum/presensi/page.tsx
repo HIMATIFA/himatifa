@@ -10,14 +10,11 @@ import { showCrudToast } from '@/app/utils/swal'
 import { QRCodeSVG } from 'qrcode.react'
 import {
     UserCheck,
-    Plus,
     Search,
     X,
     Trash2,
     CheckCircle2,
     Clock,
-    XCircle,
-    Sparkles,
     Calendar,
     Users,
     Eye,

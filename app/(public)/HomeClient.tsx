@@ -17,7 +17,6 @@ import {
     X,
     ArrowUpRight,
     ArrowRight,
-    ChevronRight,
     ChevronDown,
     Play,
     Pause,
@@ -26,29 +25,23 @@ import {
     ZoomIn,
     Users,
     CalendarDays,
-    Calendar,
     Clock,
     MapPin,
     HelpCircle,
     MessageSquareWarning,
     ArrowUp,
-    Sparkles,
     Code2,
     Award,
     Newspaper
 } from 'lucide-react'
 import {
-    navLinks,
     heroContainer,
     heroItem,
     stats,
     container,
     reveal,
     revealStagger,
-    misi,
     people,
-    agenda,
-    newsData,
     faqData,
 } from '../data'
 

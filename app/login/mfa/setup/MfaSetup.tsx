@@ -96,6 +96,8 @@ export default function MfaSetup({
             setError('Kode tidak cocok. Pastikan jam ponsel akurat lalu coba kode terbaru.')
             return
         }
+        // Muat ulang penuh (bukan router.push) agar sesi & level AAL baru terbaca ulang dari cookie.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign('/login')
     }
 
@@ -109,6 +111,8 @@ export default function MfaSetup({
             setError('Gagal menonaktifkan MFA. Verifikasi ulang (login + kode MFA) lalu coba lagi.')
             return
         }
+        // Muat ulang penuh (bukan router.push) agar sesi & level AAL baru terbaca ulang dari cookie.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
         window.location.assign('/login/mfa/setup')
     }
 
@@ -197,7 +201,6 @@ export default function MfaSetup({
                             <li>Masukkan 6 digit kode yang muncul untuk mengonfirmasi.</li>
                         </ol>
                         <div className="flex justify-center rounded-2xl border border-slate-200 bg-white p-4">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={enrollment.qrCode} alt="QR code MFA" className="size-48" />
                         </div>
                         <button

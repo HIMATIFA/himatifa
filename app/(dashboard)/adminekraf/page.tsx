@@ -22,7 +22,6 @@ import {
     Tag,
     Boxes,
     TrendingUp,
-    Sparkles,
     ArrowUpRight,
     ChevronRight,
     Pencil,

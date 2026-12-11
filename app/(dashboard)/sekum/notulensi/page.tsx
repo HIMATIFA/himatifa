@@ -13,8 +13,6 @@ import {
     X,
     Trash2,
     CheckCircle2,
-    XCircle,
-    Sparkles,
     Calendar,
     Users,
     Tag,

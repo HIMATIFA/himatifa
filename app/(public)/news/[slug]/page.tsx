@@ -166,7 +166,6 @@ export default async function BeritaDetailPage({ params }: Props) {
 
                 <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-slate-100">
                     {image ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- images.unoptimized; sumber gambar dinamis dari dashboard
                         <img src={image} alt={article.title} className="aspect-video w-full object-cover" />
                     ) : (
                         <div className="flex aspect-video w-full items-center justify-center text-slate-300">

@@ -18,7 +18,6 @@ import {
     X,
     FileSpreadsheet,
     Building,
-    Sparkles,
     Check,
     RotateCcw,
     ChevronRight,

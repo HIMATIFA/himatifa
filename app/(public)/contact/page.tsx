@@ -19,7 +19,6 @@ import {
     MapPin,
     MessageCircle,
     Send,
-    Copyright,
     ArrowUpRight,
     Clock,
     CheckCircle2,

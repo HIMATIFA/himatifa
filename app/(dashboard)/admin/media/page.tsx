@@ -318,7 +318,6 @@ export default function AdminMediaPage() {
                             >
                                 <div className="relative aspect-video bg-slate-50">
                                     {file.kind === 'Gambar' ? (
-                                        // eslint-disable-next-line @next/next/no-img-element -- URL publik Supabase Storage, ukuran bervariasi
                                         <img src={file.url} alt={file.name} loading="lazy" className="size-full object-cover" />
                                     ) : (
                                         <div className="grid size-full place-items-center text-slate-400">
