@@ -35,7 +35,7 @@ export function Footer() {
                         <Link href="/" className="group inline-flex items-center gap-3 font-bold">
                             <div className="grid size-10 place-items-center rounded-xl border border-slate-800 bg-slate-900 p-1.5 transition-colors group-hover:border-blue-500/50">
                                 <Image
-                                    src="/himatifa1.png"
+                                    src="/img/logo-mark.webp"
                                     alt="Logo HIMATIFA UMSURA"
                                     width={28}
                                     height={28}

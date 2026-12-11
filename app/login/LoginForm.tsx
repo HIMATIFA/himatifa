@@ -125,7 +125,7 @@ export default function LoginForm({ next, notice }: { next?: string; notice?: st
                     <div className="relative z-10 my-8">
                         <div className="mb-5 flex size-13 items-center justify-center rounded-2xl border border-slate-700/80 bg-slate-800/90 p-3 shadow-inner">
                             <Image
-                                src="/himatifa1.png"
+                                src="/img/logo-mark.webp"
                                 alt="Logo HIMATIFA"
                                 width={40}
                                 height={40}
@@ -186,7 +186,7 @@ export default function LoginForm({ next, notice }: { next?: string; notice?: st
                         </Link>
                         <div className="flex items-center gap-2">
                             <Image
-                                src="/himatifa1.png"
+                                src="/img/logo-mark.webp"
                                 alt="Logo HIMATIFA"
                                 width={26}
                                 height={26}

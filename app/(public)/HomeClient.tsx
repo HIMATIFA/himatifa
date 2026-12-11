@@ -259,7 +259,7 @@ export default function HomeClient() {
             >
                 <div
                     className="absolute inset-0 z-0 bg-cover bg-center opacity-80 mix-blend-luminosity"
-                    style={{ backgroundImage: `url('/bg.webp')` }}
+                    style={{ backgroundImage: `url('/img/hero-bg.webp')` }}
                 />
                 <div className="absolute inset-0 z-0 bg-gradient-to-b from-[#0a0f1d]/60 via-[#0a0f1d]/85 to-[#0a0f1d]" />
                 <div className="absolute inset-0 z-0 feed-grid-hero opacity-30 pointer-events-none" />
@@ -393,7 +393,7 @@ export default function HomeClient() {
                             {/* Background Image Container */}
                             <div className="absolute inset-0 z-0 overflow-hidden rounded-2xl">
                                 <Image
-                                    src="/bg.webp"
+                                    src="/img/hero-bg.webp"
                                     alt="Dokumentasi Mahasiswa HIMATIFA UMSURA"
                                     fill
                                     sizes="(max-width: 1024px) 100vw, 40vw"
@@ -407,7 +407,7 @@ export default function HomeClient() {
                             <div className="relative z-10 flex items-center justify-between">
                                 <div className="inline-flex items-center gap-2.5 rounded-2xl border border-white/60 bg-white/90 px-3.5 py-2 shadow-lg shadow-slate-950/10 backdrop-blur-md">
                                     <Image
-                                        src="/himatifabg.png"
+                                        src="/img/logo-badge.webp"
                                         alt="Logo HIMATIFA"
                                         width={28}
                                         height={28}

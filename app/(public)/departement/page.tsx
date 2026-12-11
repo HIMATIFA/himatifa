@@ -27,7 +27,7 @@ import {
     Loader2,
 } from 'lucide-react'
 
-const DEFAULT_AVATAR = '/default.jpeg'
+const DEFAULT_AVATAR = '/img/default-avatar.jpg'
 
 type DepartmentKey = 'PSDM' | 'MEDKOMINFO' | 'EKRAF' | 'KEPSOS' | 'DEPLU'
 

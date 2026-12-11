@@ -203,7 +203,7 @@ export default function AboutPage() {
                                 <div className="flex items-center gap-3 border-b border-slate-100 pb-4">
                                     <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-50 border border-blue-100 text-blue-600">
                                         <Image
-                                            src="/logo.png"
+                                            src="/img/logo-full.webp"
                                             alt="Logo HIMATIFA"
                                             width={32}
                                             height={32}
@@ -334,7 +334,7 @@ export default function AboutPage() {
                             <div className="rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-xs">
                                 <div className="relative mx-auto flex size-44 items-center justify-center rounded-2xl bg-slate-50 border border-slate-100 p-4">
                                     <Image
-                                        src="/logo.png"
+                                        src="/img/logo-full.webp"
                                         alt="Lambang Lengkap HIMATIFA"
                                         width={150}
                                         height={150}
