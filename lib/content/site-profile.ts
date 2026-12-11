@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 import { sanitizeText } from '@/lib/security/validation'
 
 export const SOCIAL_KEYS = ['instagram', 'linkedin', 'github', 'youtube', 'tiktok'] as const

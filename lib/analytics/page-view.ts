@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import { z } from '@/lib/zod'
 
 /** Halaman yang TIDAK dicatat: area staf, login, API, dan data pribadi. */
 const EXCLUDED_PREFIXES = ['/admin', '/adminekraf', '/bendum', '/sekum', '/login', '/api', '/auth']
