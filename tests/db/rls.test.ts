@@ -521,6 +521,37 @@ describe('migration pada database production lama (legacy)', () => {
         expect(names).toContain('avatars read')
     })
 
+    it('index ganda warisan dihapus tanpa menghilangkan jaminan unik presensi', async () => {
+        // Simulasi objek lama production (identik dengan index dari migration).
+        await legacy.exec(`create index if not exists idx_page_views_created_at on public.page_views (created_at desc)`)
+        await legacy.exec(`alter table public.presensi_entries add constraint unique_nim_per_session unique (session_id, nim)`)
+        await applyMigrations(legacy)
+        const idx = await legacy.query<{ indexname: string }>(
+            `select indexname from pg_indexes where schemaname = 'public' and tablename in ('page_views', 'presensi_entries')`
+        )
+        const names = idx.rows.map((r) => r.indexname)
+        expect(names).not.toContain('idx_page_views_created_at')
+        expect(names).not.toContain('unique_nim_per_session')
+        expect(names).toContain('page_views_created_at_idx')
+        expect(names).toContain('presensi_entries_session_nim_key')
+        const uniq = await legacy.query<{ indisunique: boolean }>(
+            `select i.indisunique from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname = 'presensi_entries_session_nim_key'`
+        )
+        expect(uniq.rows[0]?.indisunique).toBe(true)
+    })
+
+    it('setiap foreign key di schema public memiliki index penutup', async () => {
+        const res = await legacy.query<{ fk: string }>(`
+            select c.conrelid::regclass || '.' || c.conname as fk
+            from pg_constraint c
+            where c.contype = 'f' and c.connamespace = 'public'::regnamespace
+              and not exists (
+                select 1 from pg_index i
+                where i.indrelid = c.conrelid and (i.indkey::int2[])[0:cardinality(c.conkey) - 1] = c.conkey
+              )`)
+        expect(res.rows.map((r) => r.fk)).toEqual([])
+    })
+
     it('migration idempoten: dapat dijalankan ulang tanpa error', async () => {
         await expect(applyMigrations(legacy)).resolves.toBeDefined()
         expect((await asIdentity(legacy, anon, `select * from public.ekraf_orders`)).error).toMatch(PERMISSION)
