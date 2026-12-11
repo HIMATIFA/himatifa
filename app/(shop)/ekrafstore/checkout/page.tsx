@@ -21,6 +21,7 @@ import {
     Clock,
     Loader2
 } from 'lucide-react'
+import { useSiteProfile } from '@/lib/content/use-site-profile'
 
 type PaymentMethod = 'qris' | 'transfer' | 'cod'
 
@@ -42,13 +43,14 @@ interface BankOption {
     badgeColor: string
 }
 
-const bankList: BankOption[] = [
-    { id: 'seabank', name: 'SeaBank (087762728979)', badgeColor: 'bg-orange-500' },
-    { id: 'dana', name: 'DANA (087762728979)', badgeColor: 'bg-sky-500' }
-]
-
 export default function CheckoutPage() {
     const router = useRouter()
+    // Nomor tujuan transfer dari Pengaturan admin (site_settings.site_profile).
+    const { ekrafAccountNumber } = useSiteProfile()
+    const bankList: BankOption[] = [
+        { id: 'seabank', name: `SeaBank (${ekrafAccountNumber})`, badgeColor: 'bg-orange-500' },
+        { id: 'dana', name: `DANA (${ekrafAccountNumber})`, badgeColor: 'bg-sky-500' },
+    ]
     const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('transfer')
     const [selectedBank, setSelectedBank] = useState<string>('seabank')
     const [baseTotal, setBaseTotal] = useState(0)
@@ -335,7 +337,7 @@ export default function CheckoutPage() {
                                     {
                                         id: 'transfer',
                                         label: 'SeaBank / DANA Resmi',
-                                        desc: 'Bebas admin ke 087762728979',
+                                        desc: `Bebas admin ke ${ekrafAccountNumber}`,
                                         icon: CreditCard
                                     },
                                     {

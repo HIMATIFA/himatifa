@@ -370,6 +370,50 @@ export default function AdminPengaturanPage() {
                                 className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
                             />
                         </div>
+
+                        <div className="border-b border-slate-100 pt-2 pb-4">
+                            <h2 className="text-base font-bold text-slate-900">Ekraf Store</h2>
+                            <p className="text-xs text-slate-500">Kontak CS & rekening tujuan transfer yang tampil di toko, checkout, dan halaman pesanan.</p>
+                        </div>
+
+                        <div className="grid gap-5 md:grid-cols-3">
+                            <div>
+                                <label htmlFor="ekraf-phone" className="mb-2 block text-xs font-semibold text-slate-700">WhatsApp Admin Ekraf</label>
+                                <input
+                                    id="ekraf-phone"
+                                    type="text"
+                                    inputMode="tel"
+                                    value={generalSettings.ekrafPhone}
+                                    onChange={(e) => setGeneralSettings({ ...generalSettings, ekrafPhone: e.target.value })}
+                                    placeholder="0877-6272-8979"
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="ekraf-account" className="mb-2 block text-xs font-semibold text-slate-700">Nomor SeaBank / DANA</label>
+                                <input
+                                    id="ekraf-account"
+                                    type="text"
+                                    inputMode="numeric"
+                                    value={generalSettings.ekrafAccountNumber}
+                                    onChange={(e) => setGeneralSettings({ ...generalSettings, ekrafAccountNumber: e.target.value })}
+                                    placeholder="087762728979"
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10 font-mono"
+                                />
+                            </div>
+                            <div>
+                                <label htmlFor="ekraf-holder" className="mb-2 block text-xs font-semibold text-slate-700">Nama Pemilik Rekening</label>
+                                <input
+                                    id="ekraf-holder"
+                                    type="text"
+                                    value={generalSettings.ekrafAccountHolder}
+                                    onChange={(e) => setGeneralSettings({ ...generalSettings, ekrafAccountHolder: e.target.value })}
+                                    placeholder="HIMATIFA PREMIUM SERVICES"
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-4 text-xs font-medium text-slate-900 outline-none transition focus:border-blue-600 focus:bg-white focus:ring-2 focus:ring-blue-600/10"
+                                />
+                            </div>
+                        </div>
+                        <p className="-mt-3 text-[11px] text-slate-400">Perubahan nomor rekening tercatat di audit log. Pastikan nomor benar sebelum menyimpan.</p>
                     </div>
                 )}
 

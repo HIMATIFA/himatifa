@@ -34,6 +34,7 @@ import {
     Wallet,
     Eye
 } from 'lucide-react'
+import { useSiteProfile } from '@/lib/content/use-site-profile'
 
 export type EkrafCategory =
     | 'AI & Produktivitas'
@@ -112,6 +113,8 @@ const formatTanggalID = (isoDate: string): string => {
 }
 
 export default function AdminEkrafPage() {
+    // Nomor rekening & WA admin dari Pengaturan (site_settings.site_profile).
+    const { ekrafPhone, ekrafAccountNumber } = useSiteProfile()
     const router = useRouter()
 
     const [isCheckingAuth, setIsCheckingAuth] = useState(true)
@@ -657,9 +660,9 @@ export default function AdminEkrafPage() {
                     <div>
                         <p className="font-bold text-slate-900">Kanal Pembayaran Resmi HIMATIFA Premium Services</p>
                         <p className="text-[11px] text-slate-600">
-                            SeaBank: <strong className="font-mono text-slate-900">087762728979</strong> &bull; DANA:{' '}
-                            <strong className="font-mono text-slate-900">087762728979</strong> &bull; Admin WA:{' '}
-                            <strong className="font-mono text-blue-700">087762728979</strong>
+                            SeaBank: <strong className="font-mono text-slate-900">{ekrafAccountNumber}</strong> &bull; DANA:{' '}
+                            <strong className="font-mono text-slate-900">{ekrafAccountNumber}</strong> &bull; Admin WA:{' '}
+                            <strong className="font-mono text-blue-700">{ekrafPhone}</strong>
                         </p>
                     </div>
                 </div>
@@ -1496,8 +1499,8 @@ export default function AdminEkrafPage() {
                                             onChange={(e) => setFormPaymentMethod(e.target.value as PaymentMethod)}
                                             className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-blue-600 focus:bg-white cursor-pointer"
                                         >
-                                            <option value="DANA">DANA (087762728979)</option>
-                                            <option value="SeaBank">SeaBank (087762728979)</option>
+                                            <option value="DANA">DANA ({ekrafAccountNumber})</option>
+                                            <option value="SeaBank">SeaBank ({ekrafAccountNumber})</option>
                                             <option value="QRIS">QRIS (NMID ID1026574233668)</option>
                                             <option value="Tunai / QRIS">Tunai di Sekre</option>
                                         </select>

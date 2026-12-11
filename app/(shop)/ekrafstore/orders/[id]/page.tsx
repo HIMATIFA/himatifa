@@ -24,6 +24,8 @@ import {
     ExternalLink,
     Loader2
 } from 'lucide-react'
+import { useSiteProfile } from '@/lib/content/use-site-profile'
+import { phoneDigits } from '@/lib/content/site-profile'
 
 type PaymentMethod = 'qris' | 'transfer' | 'cod'
 
@@ -53,10 +55,6 @@ interface OrderData {
     qris?: { payload: string; merchantName: string; merchantCity: string; nmid: string | null } | null
 }
 
-const bankAccounts: Record<string, { name: string; number: string; holder: string }> = {
-    seabank: { name: 'SeaBank', number: '087762728979', holder: 'HIMATIFA PREMIUM SERVICES' },
-    dana: { name: 'DANA E-Wallet', number: '087762728979', holder: 'HIMATIFA PREMIUM SERVICES' }
-}
 
 const TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MISSING_TOKEN = 'missing-token'
@@ -83,6 +81,13 @@ function toDisplayMethod(kind: 'qris' | 'seabank' | 'dana' | 'cod'): { method: P
 }
 
 export default function OrderDetailPage() {
+    // Kontak & rekening tujuan dari Pengaturan admin (site_settings.site_profile).
+    const { ekrafPhone, ekrafAccountNumber, ekrafAccountHolder } = useSiteProfile()
+    const ekrafWa = phoneDigits(ekrafPhone)
+    const bankAccounts: Record<string, { name: string; number: string; holder: string }> = {
+        seabank: { name: 'SeaBank', number: ekrafAccountNumber, holder: ekrafAccountHolder },
+        dana: { name: 'DANA E-Wallet', number: ekrafAccountNumber, holder: ekrafAccountHolder },
+    }
     const params = useParams()
     const rawId = typeof params?.id === 'string' ? decodeURIComponent(params.id) : ''
     const orderId = rawId.toUpperCase()
@@ -375,7 +380,7 @@ export default function OrderDetailPage() {
                     <p className="mt-3 font-mono text-xs font-bold text-slate-700">{orderId}</p>
                     <div className="mt-5 flex flex-col gap-2">
                         <a
-                            href={`https://wa.me/6287762728979?text=${encodeURIComponent(`Halo Admin Ekraf HIMATIFA, saya ingin menanyakan status pesanan ${orderId}.`)}`}
+                            href={`https://wa.me/${ekrafWa}?text=${encodeURIComponent(`Halo Admin Ekraf HIMATIFA, saya ingin menanyakan status pesanan ${orderId}.`)}`}
                             target="_blank"
                             rel="noreferrer"
                             className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-500"
@@ -866,7 +871,7 @@ export default function OrderDetailPage() {
 
                                 <div className="pt-4 border-t border-slate-800">
                                     <a
-                                        href={`https://wa.me/6287762728979?text=${encodeURIComponent(
+                                        href={`https://wa.me/${ekrafWa}?text=${encodeURIComponent(
                                             `Halo Admin Ekraf HIMATIFA, saya sudah melakukan pembayaran untuk pesanan ${orderId} atas nama ${
                                                 orderData?.customerName || 'Mahasiswa'
                                             } sebesar Rp ${grandTotal.toLocaleString('id-ID')} via ${

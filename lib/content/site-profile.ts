@@ -14,6 +14,12 @@ export interface SiteProfile {
     phone: string
     address: string
     officeHours: string
+    /** WhatsApp admin Ekraf Store (CS & konfirmasi pesanan). */
+    ekrafPhone: string
+    /** Nomor tujuan transfer SeaBank / DANA untuk pesanan Ekraf. */
+    ekrafAccountNumber: string
+    /** Nama pemilik rekening tujuan transfer. */
+    ekrafAccountHolder: string
     social: Record<SocialKey, string>
 }
 
@@ -31,6 +37,9 @@ export const DEFAULT_SITE_PROFILE: SiteProfile = {
     phone: '+62 896-0126-1250',
     address: 'Gedung F Lt. 3, Universitas Muhammadiyah Surabaya\nJl. Sutorejo No. 59, Mulyorejo, Surabaya, Jawa Timur 60113',
     officeHours: 'Senin – Jumat (09.00 – 16.30 WIB)',
+    ekrafPhone: '0877-6272-8979',
+    ekrafAccountNumber: '087762728979',
+    ekrafAccountHolder: 'HIMATIFA PREMIUM SERVICES',
     social: {
         instagram: 'https://instagram.com/himatifa_umsurabaya',
         linkedin: '',
