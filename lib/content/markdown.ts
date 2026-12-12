@@ -54,12 +54,12 @@ export function safeImageSrc(raw: string): string | null {
     }
 }
 
-const HEADING = /^(#{1,3})[ \t]+(.+?)[ \t]*#*[ \t]*$/
+const HEADING = /^(#{1,3})[ \t]+(.+)$/
 const HR = /^[ \t]*([-*_])([ \t]*\1){2,}[ \t]*$/
 const QUOTE = /^>[ \t]?(.*)$/
 const BULLET = /^[ \t]*[-*+][ \t]+(.+)$/
 const ORDERED = /^[ \t]*\d{1,3}[.)][ \t]+(.+)$/
-const IMAGE = /^!\[([^\]\n]*)\]\(([^()\s]+)\)[ \t]*$/
+const IMAGE = /^!\[([^\]\n]{0,300})\]\(([^()\s]{1,2000})\)[ \t]*$/
 
 export function parseMarkdown(source: string | null | undefined): Block[] {
     if (!source) return []
@@ -86,7 +86,7 @@ export function parseMarkdown(source: string | null | undefined): Block[] {
         const heading = HEADING.exec(trimmed)
         if (heading) {
             flush()
-            blocks.push({ type: 'heading', level: heading[1].length === 3 ? 3 : 2, children: parseInline(heading[2]) })
+            blocks.push({ type: 'heading', level: heading[1].length === 3 ? 3 : 2, children: parseInline(trimClosingHashes(heading[2])) })
             continue
         }
 
@@ -136,6 +136,13 @@ export function parseMarkdown(source: string | null | undefined): Block[] {
     return blocks
 }
 
+/** `## Judul ##` → `Judul` (tanpa regex agar tetap linear). */
+function trimClosingHashes(text: string): string {
+    let end = text.length
+    while (end > 0 && (text[end - 1] === '#' || text[end - 1] === ' ' || text[end - 1] === '\t')) end--
+    return text.slice(0, end) || text.trim()
+}
+
 /** Baris-baris satu paragraf: pindah baris tunggal dipertahankan sebagai <br>. */
 function parseInlineLines(lines: string[]): Inline[] {
     const out: Inline[] = []
@@ -146,9 +153,11 @@ function parseInlineLines(lines: string[]): Inline[] {
     return out
 }
 
-// Token sebaris. Setiap kelas karakter negasi tidak tumpang tindih dengan
-// pembatasnya sehingga pencocokan tetap linear (tanpa backtracking berlebih).
-const INLINE = /`([^`\n]+)`|\*\*([^*\n]+)\*\*|__([^_\n]+)__|\*([^*\s][^*\n]*)\*|_([^_\s][^_\n]*)_|\[([^\]\n]+)\]\(([^()\s]+)\)/g
+// Token sebaris. Kelas karakter negasi tidak tumpang tindih dengan pembatasnya
+// dan setiap isi token dibatasi panjangnya, sehingga biaya per posisi konstan dan
+// total pencocokan linear walau ada ribuan pembatas tanpa pasangan (anti-ReDoS).
+const INLINE =
+    /`([^`\n]{1,500})`|\*\*([^*\n]{1,500})\*\*|__([^_\n]{1,500})__|\*([^*\s][^*\n]{0,499})\*|_([^_\s][^_\n]{0,499})_|\[([^\]\n]{1,300})\]\(([^()\s]{1,2000})\)/g
 
 export function parseInline(text: string, allowLinks = true): Inline[] {
     const out: Inline[] = []

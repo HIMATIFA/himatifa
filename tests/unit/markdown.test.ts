@@ -86,10 +86,27 @@ describe('parseMarkdown — keamanan', () => {
     })
 
     it('masukan panjang dengan pembatas tak berpasangan tetap cepat (tanpa ReDoS)', () => {
-        const evil = '*'.repeat(50_000) + '['.repeat(20_000) + '_'.repeat(20_000)
-        const started = Date.now()
-        parseMarkdown(evil)
-        expect(Date.now() - started).toBeLessThan(1500)
+        const cases = [
+            '['.repeat(100_000),
+            '*a '.repeat(33_000),
+            '_a '.repeat(33_000),
+            '`'.repeat(100_000),
+            '[x]('.repeat(25_000),
+            '# ' + '# '.repeat(49_000) + 'x',
+            '*'.repeat(50_000) + '['.repeat(25_000) + '_'.repeat(25_000),
+        ]
+        for (const evil of cases) {
+            const started = performance.now()
+            parseMarkdown(evil)
+            expect(performance.now() - started, evil.slice(0, 12)).toBeLessThan(400)
+        }
+    })
+
+    it('token sebaris yang wajar tetap dikenali (batas panjang tidak terlalu ketat)', () => {
+        const long = 'kata '.repeat(90).trim()
+        expect(parseInline(`**${long}**`)[0].type).toBe('strong')
+        expect(parseInline(`[${'judul '.repeat(40).trim()}](https://x.example/${'a'.repeat(1500)})`)[0].type).toBe('link')
+        expect(parseMarkdown('## Hasil Rapat ##')).toEqual([{ type: 'heading', level: 2, children: [{ type: 'text', value: 'Hasil Rapat' }] }])
     })
 })
 
