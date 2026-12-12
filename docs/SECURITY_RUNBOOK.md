@@ -193,7 +193,7 @@ curl -s "$URL/rest/v1/bph_members?select=nim&limit=1" -H "apikey: $KEY"; echo   
    select id, 'sekum', 'Nama Lengkap' from auth.users where email = 'nama@contoh.ac.id';
    ```
 
-   Role yang valid: `admin`, `sekum`, `bendum`, `adminekraf`.
+   Role yang valid: `admin` (Ketua Himpunan), `sekum`, `bendum`, `adminekraf`, `medkom` (Kepala Departemen Medkominfo), `medkom_staf` (staf Medkominfo: menulis berita sebagai Draft/Review, tidak bisa menerbitkan).
 
 ### 6.2 Mengaktifkan MFA
 

@@ -19,9 +19,23 @@ import {
     FileText,
     Tag,
     Loader2,
-    Link2
+    Link2,
+    CheckCircle2,
+    Lock,
+    Send
 } from 'lucide-react'
 import { isKompasianaUrl } from '@/lib/content/berita-shared'
+import { useStaffRole } from '@/components/providers/StaffRoleProvider'
+
+export type BeritaStatus = 'Published' | 'Review' | 'Draft' | 'Archived'
+
+const STATUS_TABS: Array<{ key: string; label: string }> = [
+    { key: 'semua', label: 'Semua' },
+    { key: 'published', label: 'Published' },
+    { key: 'review', label: 'Menunggu Review' },
+    { key: 'draft', label: 'Draft' },
+    { key: 'archived', label: 'Archived' },
+]
 
 export interface BeritaItem {
     id: string
@@ -29,7 +43,7 @@ export interface BeritaItem {
     slug: string
     category: string
     author: string
-    status: 'Published' | 'Draft' | 'Archived'
+    status: BeritaStatus
     image: string | null
     link: string | null
     excerpt: string | null
@@ -44,7 +58,7 @@ interface BeritaForm {
     slug: string
     category: string
     author: string
-    status: 'Published' | 'Draft' | 'Archived'
+    status: BeritaStatus
     image: string
     link: string
     excerpt: string
@@ -61,6 +75,13 @@ function generateSlug(text: string) {
 }
 
 export default function AdminBeritaPage() {
+    // Staf Medkominfo hanya menulis Draft / mengajukan Review; menerbitkan adalah
+    // hak Kepala Departemen & admin (ditegakkan RLS, UI hanya menyesuaikan).
+    const role = useStaffRole()
+    const isStaf = role === 'medkom_staf'
+    const defaultStatus: BeritaStatus = isStaf ? 'Draft' : 'Published'
+    const defaultAuthor = role === 'admin' ? 'Admin HIMATIFA' : 'Medkominfo HIMATIFA'
+    const isLocked = (item: BeritaItem) => isStaf && (item.status === 'Published' || item.status === 'Archived')
     const [articles, setArticles] = useState<BeritaItem[]>([])
     const [isLoading, setIsLoading] = useState(true)
     const [isSaving, setIsSaving] = useState(false)
@@ -75,8 +96,8 @@ export default function AdminBeritaPage() {
         title: '',
         slug: '',
         category: 'Liputan Kegiatan',
-        author: 'Admin HIMATIFA',
-        status: 'Published',
+        author: defaultAuthor,
+        status: defaultStatus,
         image: '',
         link: '',
         excerpt: '',
@@ -155,8 +176,8 @@ export default function AdminBeritaPage() {
             title: '',
             slug: '',
             category: 'Liputan Kegiatan',
-            author: 'Admin HIMATIFA',
-            status: 'Published',
+            author: defaultAuthor,
+            status: defaultStatus,
             image: '',
             link: '',
             excerpt: '',
@@ -195,7 +216,7 @@ export default function AdminBeritaPage() {
             title: formData.title.trim(),
             slug: finalSlug,
             category: formData.category.trim() || 'Rilis Pers',
-            author: formData.author.trim() || 'Admin HIMATIFA',
+            author: formData.author.trim() || defaultAuthor,
             status: formData.status,
             image: formData.image.trim() || null,
             link: formData.link.trim() || null,
@@ -230,7 +251,14 @@ export default function AdminBeritaPage() {
                 setIsSaving(false)
                 return
             }
-            showCrudToast(`Artikel "${payload.title}" berhasil dipublikasikan!`, 'success')
+            showCrudToast(
+                payload.status === 'Published'
+                    ? `Artikel "${payload.title}" berhasil dipublikasikan!`
+                    : payload.status === 'Review'
+                      ? `Artikel "${payload.title}" diajukan untuk direview.`
+                      : `Artikel "${payload.title}" disimpan sebagai ${payload.status}.`,
+                'success'
+            )
         }
 
         setIsSaving(false)
@@ -238,7 +266,17 @@ export default function AdminBeritaPage() {
         await fetchArticles()
     }
 
-    const handleDelete = async (ids: string[]) => {
+    // Staf: artikel terbit/arsip dilewati (RLS menolaknya tanpa galat, jadi
+    // jangan sampai pesan sukses menyesatkan).
+    const editableIds = (ids: string[]) =>
+        isStaf ? ids.filter((id) => !articles.some((a) => a.id === id && isLocked(a))) : ids
+
+    const handleDelete = async (requestedIds: string[]) => {
+        const ids = editableIds(requestedIds)
+        if (ids.length === 0) {
+            showCrudToast('Artikel yang sudah terbit hanya dapat diubah Kepala Departemen / Admin.', 'warning')
+            return
+        }
         if (!confirm(`Yakin ingin menghapus ${ids.length} artikel ini secara permanen?`)) return
 
         setIsSaving(true)
@@ -254,19 +292,36 @@ export default function AdminBeritaPage() {
         setIsSaving(false)
     }
 
-    const handleBulkStatus = async (status: 'Published' | 'Draft' | 'Archived') => {
+    const handleBulkStatus = async (status: BeritaStatus) => {
+        const ids = editableIds(selectedItems)
+        if (ids.length === 0) {
+            showCrudToast('Artikel yang sudah terbit hanya dapat diubah Kepala Departemen / Admin.', 'warning')
+            return
+        }
         setIsSaving(true)
         const { error } = await supabase
             .from('berita')
             .update({ status })
-            .in('id', selectedItems)
+            .in('id', ids)
 
         if (error) {
             showCrudToast(`Gagal mengubah status: ${error.message}`, 'error')
         } else {
-            const count = selectedItems.length
+            const count = ids.length
             setSelectedItems([])
-            showCrudToast(`Status ${count} artikel diubah menjadi "${status}".`, 'success')
+            showCrudToast(`Status ${count} artikel diubah menjadi "${status === 'Review' ? 'Menunggu Review' : status}".`, 'success')
+            await fetchArticles()
+        }
+        setIsSaving(false)
+    }
+
+    const handleApprove = async (item: BeritaItem) => {
+        setIsSaving(true)
+        const { error } = await supabase.from('berita').update({ status: 'Published' }).eq('id', item.id)
+        if (error) {
+            showCrudToast(`Gagal menerbitkan artikel: ${error.message}`, 'error')
+        } else {
+            showCrudToast(`Artikel "${item.title}" disetujui dan tayang di website.`, 'success')
             await fetchArticles()
         }
         setIsSaving(false)
@@ -317,8 +372,7 @@ export default function AdminBeritaPage() {
 
             <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-3 shadow-xs lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-1 overflow-x-auto pb-1 lg:pb-0 scrollbar-none">
-                    {['Semua', 'Published', 'Draft', 'Archived'].map((tab) => {
-                        const tabKey = tab.toLowerCase()
+                    {STATUS_TABS.map(({ key: tabKey, label: tab }) => {
                         const isActive = activeTab === tabKey
                         const count = getTabCount(tabKey)
 
@@ -374,13 +428,23 @@ export default function AdminBeritaPage() {
                         <span>Artikel terpilih</span>
                     </div>
                     <div className="flex items-center gap-2">
-                        <button
-                            disabled={isSaving}
-                            onClick={() => handleBulkStatus('Published')}
-                            className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
-                        >
-                            Publish
-                        </button>
+                        {isStaf ? (
+                            <button
+                                disabled={isSaving}
+                                onClick={() => handleBulkStatus('Review')}
+                                className="rounded-lg border border-sky-200 bg-white px-3 py-1.5 font-semibold text-sky-700 hover:bg-sky-50 cursor-pointer"
+                            >
+                                Ajukan Review
+                            </button>
+                        ) : (
+                            <button
+                                disabled={isSaving}
+                                onClick={() => handleBulkStatus('Published')}
+                                className="rounded-lg border border-emerald-200 bg-white px-3 py-1.5 font-semibold text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                            >
+                                Publish
+                            </button>
+                        )}
                         <button
                             disabled={isSaving}
                             onClick={() => handleBulkStatus('Draft')}
@@ -491,7 +555,9 @@ export default function AdminBeritaPage() {
                                                     className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold border ${
                                                         statusLabel === 'Published'
                                                             ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                                                            : statusLabel === 'Draft'
+                                                            : statusLabel === 'Review'
+                                                              ? 'bg-sky-50 text-sky-700 border-sky-200'
+                                                              : statusLabel === 'Draft'
                                                                 ? 'bg-amber-50 text-amber-700 border-amber-200'
                                                                 : 'bg-slate-100 text-slate-600 border-slate-200'
                                                     }`}
@@ -500,12 +566,14 @@ export default function AdminBeritaPage() {
                                                         className={`size-1.5 rounded-full ${
                                                             statusLabel === 'Published'
                                                                 ? 'bg-emerald-500'
-                                                                : statusLabel === 'Draft'
+                                                                : statusLabel === 'Review'
+                                                                  ? 'bg-sky-500'
+                                                                  : statusLabel === 'Draft'
                                                                     ? 'bg-amber-500'
                                                                     : 'bg-slate-400'
                                                         }`}
                                                     />
-                                                    {statusLabel}
+                                                    {statusLabel === 'Review' ? 'Menunggu Review' : statusLabel}
                                                 </span>
                                         </td>
 
@@ -546,23 +614,46 @@ export default function AdminBeritaPage() {
                                                         <ExternalLink className="size-4" />
                                                     </a>
                                                 )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() => openEditModal(item)}
-                                                    title="Edit Artikel"
-                                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
-                                                >
-                                                    <Edit3 className="size-4" />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    disabled={isSaving}
-                                                    onClick={() => handleDelete([item.id])}
-                                                    title="Hapus Artikel"
-                                                    className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer"
-                                                >
-                                                    <Trash2 className="size-4" />
-                                                </button>
+                                                {!isStaf && item.status === 'Review' && (
+                                                    <button
+                                                        type="button"
+                                                        disabled={isSaving}
+                                                        onClick={() => handleApprove(item)}
+                                                        title="Setujui & Terbitkan"
+                                                        aria-label={`Setujui & terbitkan ${item.title}`}
+                                                        className="rounded-lg p-1.5 text-slate-400 hover:bg-emerald-50 hover:text-emerald-600 transition-colors cursor-pointer"
+                                                    >
+                                                        <CheckCircle2 className="size-4" />
+                                                    </button>
+                                                )}
+                                                {isLocked(item) ? (
+                                                    <span
+                                                        title="Artikel yang sudah terbit hanya dapat diubah Kepala Departemen / Admin"
+                                                        className="rounded-lg p-1.5 text-slate-300"
+                                                    >
+                                                        <Lock className="size-4" />
+                                                    </span>
+                                                ) : (
+                                                    <>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditModal(item)}
+                                                        title="Edit Artikel"
+                                                        className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer"
+                                                    >
+                                                        <Edit3 className="size-4" />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        disabled={isSaving}
+                                                        onClick={() => handleDelete([item.id])}
+                                                        title="Hapus Artikel"
+                                                        className="rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600 transition-colors cursor-pointer"
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </button>
+                                                    </>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
@@ -681,14 +772,15 @@ export default function AdminBeritaPage() {
                                         onChange={(e) =>
                                             setFormData({
                                                 ...formData,
-                                                status: e.target.value as 'Published' | 'Draft' | 'Archived',
+                                                status: e.target.value as BeritaStatus,
                                             })
                                         }
                                         className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     >
-                                        <option value="Published">Published (Tampil di Web)</option>
+                                        {!isStaf && <option value="Published">Published (Tampil di Web)</option>}
+                                        <option value="Review">Ajukan Review (Menunggu Persetujuan)</option>
                                         <option value="Draft">Draft (Disimpan Sementara)</option>
-                                        <option value="Archived">Archived (Arsip)</option>
+                                        {!isStaf && <option value="Archived">Archived (Arsip)</option>}
                                     </select>
                                 </div>
                             </div>
@@ -738,6 +830,13 @@ export default function AdminBeritaPage() {
                                 />
                             </div>
 
+                            {isStaf && (
+                                <p className="rounded-xl border border-sky-100 bg-sky-50/70 px-4 py-3 text-[11px] font-medium leading-relaxed text-sky-900">
+                                    Naskah tampil di website setelah disetujui Kepala Departemen Medkominfo atau Admin.
+                                    Pilih &quot;Ajukan Review&quot; bila naskah sudah siap diperiksa.
+                                </p>
+                            )}
+
                             <div className="flex items-center justify-end gap-2.5 border-t border-slate-100 pt-4">
                                 <button
                                     type="button"
@@ -751,8 +850,20 @@ export default function AdminBeritaPage() {
                                     disabled={isSaving}
                                     className="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-5 py-2.5 font-bold text-white shadow-md shadow-blue-600/10 hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                                 >
-                                    {isSaving && <Loader2 className="size-4 animate-spin" />}
-                                    <span>{formData.id ? 'Simpan Perubahan' : 'Publikasikan Berita'}</span>
+                                    {isSaving ? (
+                                        <Loader2 className="size-4 animate-spin" />
+                                    ) : (
+                                        formData.status === 'Review' && <Send className="size-4" />
+                                    )}
+                                    <span>
+                                        {formData.status === 'Review'
+                                            ? 'Ajukan Review'
+                                            : formData.id
+                                              ? 'Simpan Perubahan'
+                                              : formData.status === 'Published'
+                                                ? 'Publikasikan Berita'
+                                                : 'Simpan Draft'}
+                                    </span>
                                 </button>
                             </div>
                         </form>

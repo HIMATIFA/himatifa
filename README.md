@@ -4,7 +4,7 @@ Website resmi Himpunan Mahasiswa Informatika Universitas Muhammadiyah Surabaya b
 
 - **Portal publik:** berita, agenda, struktur pengurus, aspirasi, showcase, layanan akademik.
 - **Ekraf Store:** dilengkapi chatbot CS.
-- **Dashboard per role:** `admin`, `sekum`, `bendum`, `adminekraf`.
+- **Dashboard per role:** `admin` (Ketua Himpunan), `sekum`, `bendum`, `adminekraf`, `medkom` (Kepala Departemen Medkominfo), `medkom_staf` (staf Medkominfo).
 
 **Stack:** Next.js 16 (App Router) · React 19 · Tailwind CSS 4 · Supabase (Auth, Postgres + RLS, Storage, Realtime) · Gemini (`@google/genai`) · Vercel.
 
