@@ -636,6 +636,13 @@ const docModal = await waitUntil(function () {
   return !!d && !!d.querySelector('img[src*="/media/agenda-"]') && !!d.querySelector('a[href="https://drive.google.com/drive/folders/makrab-e2e"]')
 }, 8000)
 check('Publik: galeri dokumentasi & album tampil', docModal)
+// Tunggu animasi masuk selesai (opacity penuh) agar tangkapan layar tidak samar.
+await waitUntil(function () {
+  let el = document.querySelector('[role="dialog"][aria-label="Dokumentasi Makrab 2026"]')
+  for (; el; el = el.parentElement) { if (Number(getComputedStyle(el).opacity) < 1) return false }
+  return true
+}, 5000)
+await sleep(300)
 await shot('publik-dokumentasi-agenda')
 noErrors(ef, 'Dokumentasi agenda')
 await go('/admin/berita')
