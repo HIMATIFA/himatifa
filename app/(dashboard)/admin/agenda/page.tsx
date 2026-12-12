@@ -21,8 +21,15 @@ import {
     Tag,
     X,
     Loader2,
-    Users
+    Users,
+    ImagePlus,
+    Images
 } from 'lucide-react'
+import { uploadContentImage } from '@/lib/media/upload-media'
+import { isGalleryUrl } from '@/lib/content/gallery-url'
+
+const HTTPS_URL = /^https:\/\/[^\s"<>]+$/
+const GALLERY_MAX = 12
 
 export interface AgendaItem {
     id: string
@@ -36,6 +43,8 @@ export interface AgendaItem {
     description: string | null
     registration_open?: boolean
     registration_quota?: number | null
+    documentation_url?: string | null
+    gallery?: string[] | null
 }
 
 interface AgendaForm {
@@ -50,6 +59,8 @@ interface AgendaForm {
     description: string
     registrationOpen: boolean
     registrationQuota: string
+    documentationUrl: string
+    gallery: string[]
 }
 
 function formatTanggalAgenda(dateStr: string) {
@@ -85,11 +96,14 @@ export default function AdminAgendaPage() {
         description: '',
         registrationOpen: true,
         registrationQuota: '',
+        documentationUrl: '',
+        gallery: [],
     })
 
     const [typeOptions, setTypeOptions] = useState<string[]>(DEFAULT_CATEGORY_NAMES.Agenda)
     const [registrationCounts, setRegistrationCounts] = useState<Record<string, number>>({})
     const [participantsAgenda, setParticipantsAgenda] = useState<AgendaItem | null>(null)
+    const [isUploadingGallery, setIsUploadingGallery] = useState(false)
 
     const supabase = useMemo(
         () =>
@@ -187,6 +201,8 @@ export default function AdminAgendaPage() {
             description: '',
             registrationOpen: true,
             registrationQuota: '',
+            documentationUrl: '',
+            gallery: [],
         })
         setIsModalOpen(true)
     }
@@ -205,8 +221,33 @@ export default function AdminAgendaPage() {
             description: item.description || '',
             registrationOpen: item.registration_open ?? true,
             registrationQuota: item.registration_quota ? String(item.registration_quota) : '',
+            documentationUrl: item.documentation_url || '',
+            gallery: item.gallery ?? [],
         })
         setIsModalOpen(true)
+    }
+
+    /** Foto dokumentasi: dikompres ke WebP (maks 1600px) dan disimpan di Media Library. */
+    const handleGalleryUpload = async (files: FileList | null) => {
+        if (!files || files.length === 0) return
+        setFormError(null)
+        setIsUploadingGallery(true)
+        const room = GALLERY_MAX - formData.gallery.length
+        const added: string[] = []
+        for (const file of Array.from(files).slice(0, room)) {
+            const result = await uploadContentImage(supabase, file, { prefix: 'agenda' })
+            if ('error' in result) {
+                setFormError(result.error)
+                break
+            }
+            added.push(result.url)
+        }
+        setIsUploadingGallery(false)
+        if (added.length) {
+            setFormData((prev) => ({ ...prev, gallery: [...prev.gallery, ...added].slice(0, GALLERY_MAX) }))
+            showCrudToast(`${added.length} foto dokumentasi diunggah.`, 'success')
+        }
+        if (files.length > room) showCrudToast(`Maksimal ${GALLERY_MAX} foto per agenda.`, 'info')
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -217,6 +258,11 @@ export default function AdminAgendaPage() {
         const quota = quotaText === '' ? null : Number(quotaText)
         if (quota !== null && (!Number.isInteger(quota) || quota < 1 || quota > 100000)) {
             setFormError('Kuota peserta harus bilangan bulat 1–100000, atau dikosongkan untuk tanpa batas.')
+            return
+        }
+        const documentationUrl = formData.documentationUrl.trim()
+        if (documentationUrl && !HTTPS_URL.test(documentationUrl)) {
+            setFormError('Tautan album dokumentasi harus diawali https:// (mis. Google Drive / Google Photos).')
             return
         }
         setIsSaving(true)
@@ -232,6 +278,8 @@ export default function AdminAgendaPage() {
             description: formData.description.trim() || null,
             registration_open: formData.registrationOpen,
             registration_quota: quota,
+            documentation_url: documentationUrl || null,
+            gallery: formData.gallery.filter(isGalleryUrl).slice(0, GALLERY_MAX),
         }
 
         if (formData.id) {
@@ -801,6 +849,64 @@ export default function AdminAgendaPage() {
                                         placeholder="Kosongkan = tanpa batas"
                                         className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                     />
+                                </div>
+                            </div>
+
+                            <div className="space-y-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="flex items-center gap-1.5 font-bold text-slate-700">
+                                        <Images className="size-3.5 text-blue-600" /> Dokumentasi Kegiatan (opsional)
+                                    </span>
+                                    <span className="text-[11px] text-slate-400">
+                                        {formData.gallery.length} / {GALLERY_MAX} foto
+                                    </span>
+                                </div>
+                                <p className="text-[11px] text-slate-500">
+                                    Tampil sebagai tombol &quot;Lihat Dokumentasi&quot; di halaman Agenda setelah status agenda <b>Selesai</b>.
+                                </p>
+                                <div>
+                                    <label htmlFor="agenda-album" className="mb-1.5 block font-semibold text-slate-600">Tautan album lengkap</label>
+                                    <input
+                                        id="agenda-album"
+                                        type="url"
+                                        maxLength={500}
+                                        value={formData.documentationUrl}
+                                        onChange={(e) => setFormData({ ...formData, documentationUrl: e.target.value })}
+                                        placeholder="https://drive.google.com/drive/folders/..."
+                                        className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
+                                    />
+                                </div>
+                                <div className="flex flex-wrap gap-2">
+                                    {formData.gallery.map((src) => (
+                                        <div key={src} className="group relative size-16 overflow-hidden rounded-lg border border-slate-200 bg-white">
+                                            <img src={src} alt="Foto dokumentasi" className="h-full w-full object-cover" />
+                                            <button
+                                                type="button"
+                                                aria-label="Hapus foto dokumentasi"
+                                                onClick={() => setFormData((prev) => ({ ...prev, gallery: prev.gallery.filter((g) => g !== src) }))}
+                                                className="absolute right-0.5 top-0.5 grid size-5 place-items-center rounded-md bg-slate-900/70 text-white opacity-0 transition group-hover:opacity-100 focus:opacity-100"
+                                            >
+                                                <X className="size-3" />
+                                            </button>
+                                        </div>
+                                    ))}
+                                    {formData.gallery.length < GALLERY_MAX && (
+                                        <label className="grid size-16 cursor-pointer place-items-center rounded-lg border border-dashed border-slate-300 bg-white text-slate-400 transition hover:border-blue-400 hover:text-blue-600">
+                                            {isUploadingGallery ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+                                            <input
+                                                type="file"
+                                                multiple
+                                                accept="image/jpeg,image/png,image/webp"
+                                                className="hidden"
+                                                disabled={isUploadingGallery}
+                                                aria-label="Unggah foto dokumentasi"
+                                                onChange={(e) => {
+                                                    handleGalleryUpload(e.target.files)
+                                                    e.target.value = ''
+                                                }}
+                                            />
+                                        </label>
+                                    )}
                                 </div>
                             </div>
 

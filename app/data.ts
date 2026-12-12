@@ -692,7 +692,7 @@ export const showcaseProjects: ProjectItem[] = [
         tags: ['Next.js', 'Supabase', 'Tailwind'],
         link: '#',
         repo: 'https://github.com/muhammadarya-ums/kerjakarsa',
-        image: '/showcase-1.jpg'
+        image: ''
     },
     {
         id: 2,
@@ -702,7 +702,7 @@ export const showcaseProjects: ProjectItem[] = [
         tags: ['Capacitor', 'Mobile', 'Education'],
         link: '#',
         repo: 'https://github.com/muhammadarya-ums/NusAR',
-        image: '/showcase-2.jpg'
+        image: ''
     },
     {
         id: 3,
@@ -712,7 +712,7 @@ export const showcaseProjects: ProjectItem[] = [
         tags: ['ESP32', 'C++', 'I2C Sensors'],
         link: '#',
         repo: '#',
-        image: '/showcase-3.jpg'
+        image: ''
     }
 ]
 

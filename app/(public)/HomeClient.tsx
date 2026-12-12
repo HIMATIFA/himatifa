@@ -42,8 +42,9 @@ import {
     reveal,
     revealStagger,
     people,
-    faqData,
 } from '../data'
+import { useSiteContent } from '@/components/providers/SiteSettingsProvider'
+import { AnnouncementBanner } from '@/components/content/AnnouncementBanner'
 import { isKompasianaUrl } from '@/lib/content/berita-shared'
 
 interface CounterProps {
@@ -126,6 +127,8 @@ function parseAgendaDate(dateStr: string) {
 }
 
 export default function HomeClient() {
+    // FAQ dikelola Medkominfo (bawaan: data lama bila belum diatur).
+    const { faq: faqData, announcement } = useSiteContent()
     const heroRef = useRef<HTMLElement>(null)
     const { scrollYProgress: heroProgress } = useScroll({
         target: heroRef,
@@ -237,6 +240,7 @@ export default function HomeClient() {
 
     return (
         <main className="min-h-screen overflow-hidden bg-transparent text-[#0a192f]">
+            <AnnouncementBanner announcement={announcement} />
             <div className="pointer-events-none absolute inset-0 -z-10 feed-grid-squares opacity-80" />
             <div className="pointer-events-none absolute left-0 top-0 -z-10 h-full w-full overflow-hidden">
                 <div className="feed-glow-orb-primary -left-20 top-20 size-[500px]" />
@@ -972,7 +976,7 @@ export default function HomeClient() {
 
                         return (
                             <motion.div
-                                key={item.id}
+                                key={`${index}-${item.question}`}
                                 initial={{ opacity: 0, y: 6 }}
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true, margin: '-20px' }}
@@ -1022,7 +1026,7 @@ export default function HomeClient() {
                                             <div className="border-t border-slate-100 px-5 sm:px-6 pb-6 pt-4 text-xs sm:text-sm leading-relaxed text-slate-600 font-normal">
                                                 {item.answer}
 
-                                                {item.hasLink && (
+                                                {item.linkToAspirasi && (
                                                     <div className="mt-4 pt-2">
                                                         <Link
                                                             href="/aspirasi"

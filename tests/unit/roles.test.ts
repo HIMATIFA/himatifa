@@ -36,6 +36,12 @@ describe('matriks akses route', () => {
         ['adminekraf', '/admin', false],
         ['adminekraf', '/sekum/lpj', false],
         ['adminekraf', '/medkom/sosial', false],
+        ['medkom', '/medkom/pengumuman', true],
+        ['medkom', '/medkom/brand-kit', true],
+        ['medkom_staf', '/medkom/pengumuman', false],
+        ['medkom_staf', '/medkom/konten', false],
+        ['medkom_staf', '/medkom/brand-kit', false],
+        ['sekum', '/medkom/konten', false],
         // MEDKOMINFO — Kepala Departemen
         ['medkom', '/admin/berita', true],
         ['medkom', '/admin/agenda', true],
