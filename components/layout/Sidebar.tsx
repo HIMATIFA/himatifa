@@ -24,7 +24,9 @@ import {
     MessageSquareText,
     Inbox,
     History,
-    Share2
+    Share2,
+    Megaphone,
+    CalendarRange
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -133,6 +135,7 @@ export default function Sidebar({
         agenda: 0,
         aspirasiUnread: 0,
         pesanBaru: 0,
+        permintaanBaru: 0,
     })
 
     const supabase = useMemo(
@@ -150,7 +153,7 @@ export default function Sidebar({
 
         // Tabel yang tidak boleh dibaca role ini dikembalikan RLS sebagai 0 baris.
         const fetchCounts = async () => {
-            const [beritaRes, reviewRes, agendaRes, aspirasiRes, pesanRes] = await Promise.all([
+            const [beritaRes, reviewRes, agendaRes, aspirasiRes, pesanRes, permintaanRes] = await Promise.all([
                 supabase.from('berita').select('id', { count: 'exact', head: true }),
                 supabase.from('berita').select('id', { count: 'exact', head: true }).eq('status', 'Review'),
                 supabase.from('agenda').select('id', { count: 'exact', head: true }),
@@ -162,6 +165,10 @@ export default function Sidebar({
                     .from('contact_messages')
                     .select('id', { count: 'exact', head: true })
                     .eq('status', 'Baru'),
+                supabase
+                    .from('publication_requests')
+                    .select('id', { count: 'exact', head: true })
+                    .eq('status', 'Baru'),
             ])
 
             setRealtimeCounts({
@@ -170,6 +177,7 @@ export default function Sidebar({
                 agenda: agendaRes.count ?? 0,
                 aspirasiUnread: aspirasiRes.count ?? 0,
                 pesanBaru: pesanRes.count ?? 0,
+                permintaanBaru: permintaanRes.count ?? 0,
             })
         }
 
@@ -195,6 +203,11 @@ export default function Sidebar({
             .on(
                 'postgres_changes',
                 { event: '*', schema: 'public', table: 'contact_messages' },
+                () => fetchCounts()
+            )
+            .on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'publication_requests' },
                 () => fetchCounts()
             )
             .subscribe()
@@ -298,6 +311,15 @@ export default function Sidebar({
             title: 'Medkominfo',
             roles: ['admin', 'medkom', 'medkom_staf'],
             items: [
+                {
+                    id: 'permintaan',
+                    label: 'Permintaan Publikasi',
+                    path: '/medkom/permintaan',
+                    icon: Megaphone,
+                    count: realtimeCounts.permintaanBaru > 0 ? realtimeCounts.permintaanBaru : undefined,
+                    isUnreadAlert: realtimeCounts.permintaanBaru > 0,
+                },
+                { id: 'kalender', label: 'Kalender Konten', path: '/medkom/kalender', icon: CalendarRange },
                 { id: 'media', label: 'Media Library', path: '/admin/media', icon: ImageIcon },
                 { id: 'sosial', label: 'Media Sosial', path: '/medkom/sosial', icon: Share2, roles: ['admin', 'medkom'] },
             ],

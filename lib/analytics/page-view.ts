@@ -39,7 +39,7 @@ export function categorizePath(path: string): string {
     if (path.startsWith('/news')) return 'Berita'
     if (path.startsWith('/events')) return 'Agenda'
     if (path.startsWith('/ekrafstore')) return 'Ekraf Store'
-    if (path.startsWith('/aspirasi') || path.startsWith('/presensi') || path.startsWith('/contact')) return 'Layanan'
+    if (path.startsWith('/aspirasi') || path.startsWith('/presensi') || path.startsWith('/contact') || path.startsWith('/permintaan-publikasi')) return 'Layanan'
     if (path.startsWith('/akademik') || path.startsWith('/showcase')) return 'Akademik'
     return 'Halaman Publik'
 }

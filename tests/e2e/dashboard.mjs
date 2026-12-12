@@ -94,6 +94,7 @@ const PAGES = [
   ['/admin/media', 'Media'], ['/admin/pengaturan', 'Pengaturan'], ['/admin/pesan', 'Pesan'], ['/adminekraf', 'Ekraf'],
   ['/bendum/kas', 'Kas'], ['/bendum/lpj', 'LPJ'], ['/sekum/lpj', 'LPJ'], ['/sekum/notulensi', 'Notulensi'],
   ['/sekum/presensi', 'Presensi'], ['/sekum/surat', 'Surat'], ['/medkom/sosial', 'Media Sosial'],
+  ['/medkom/permintaan', 'Permintaan Publikasi'], ['/medkom/kalender', 'Kalender Konten'],
 ]
 const REDIRECTS = { '/bendum/lpj': '/sekum/lpj' } // LPJ bendahara memakai modul LPJ sekretariat
 for (const [p] of PAGES) {
@@ -326,6 +327,11 @@ const naskah = await dbq(`select b.id, b.status, b.slug, a.actor_id from public.
 check('Staf Medkom: naskah tersimpan berstatus Review atas nama staf', naskah[0]?.status === 'Review' && naskah[0]?.actor_id === STAF_ID, JSON.stringify(naskah))
 await go('/news')
 check('Staf Medkom: naskah Review belum tampil di /news', !(await hasText(REVIEW_TITLE)))
+for (const p of ['/medkom/permintaan', '/medkom/kalender']) {
+  const f = await go(p)
+  await sleep(500)
+  check(`Staf Medkom: ${p} terbuka tanpa error`, (await pathname()).startsWith(p) && problems(f).length === 0, `${await pathname()} ${problems(f).join(' | ')}`)
+}
 noErrors(from, 'Staf Medkom')
 await go('/admin/berita')
 check('Staf Medkom: logout', await logout())
@@ -426,6 +432,103 @@ await go('/admin/berita')
 noErrors(from, 'Kadep Medkom')
 await go('/admin/berita')
 check('Kadep Medkom: logout', await logout())
+
+// ---------------------------------------------------------------- 13c. Permintaan publikasi → antrean Medkom → kalender → lacak tiket
+from = t.events.length
+const PUB_TITLE = 'Seminar E2E: Poster Permintaan Publikasi'
+const inFiveDays = new Date(Date.now() + 5 * 86_400_000 + 7 * 3_600_000).toISOString().slice(0, 10)
+await clearCookies()
+const pf = await go('/permintaan-publikasi')
+check('Publik: formulir permintaan publikasi bertanda noindex', await call(function () {
+  return (document.querySelector('meta[name="robots"]')?.content ?? '').includes('noindex')
+}))
+await fill('#pub-name', 'Rina Panitia')
+await fill('#pub-division', 'Dept. Pendidikan')
+await fill('#pub-contact', '081234567890')
+await clickText('Video / Reels')
+await fill('#pub-title', PUB_TITLE)
+await fill('#pub-brief', 'Butuh poster dan reels untuk seminar nasional, info lengkap di folder.')
+await fill('#pub-deadline', new Date(Date.now() + 86_400_000).toISOString().slice(0, 10))
+await submitFormOf('#pub-name')
+await sleep(1200)
+check('Publik: tenggat < H+3 ditolak dengan pesan jelas', await hasText('minimal H+3'))
+await fill('#pub-deadline', inFiveDays)
+await fill('#pub-reference', 'https://drive.google.com/drive/folders/e2e')
+await shot('publik-permintaan-publikasi')
+await submitFormOf('#pub-name')
+const pubTicketOk = await waitUntil(function () { return /^PUB-\d{2}-[0-9A-Z]{6}$/.test(document.querySelector('[data-testid="publication-ticket"]')?.textContent ?? '') }, 10000)
+const pubTicket = await call(function () { return document.querySelector('[data-testid="publication-ticket"]')?.textContent ?? '' })
+check('Publik: permintaan terkirim & nomor tiket tampil', pubTicketOk, pubTicket)
+const pubRow = await dbq(`select status, request_type, deadline::text from public.publication_requests where ticket = $1`, [pubTicket])
+check('Publik: tersimpan berstatus Baru (jenis & tenggat sesuai)', pubRow[0]?.status === 'Baru' && pubRow[0]?.request_type === 'Video / Reels' && pubRow[0]?.deadline === inFiveDays, JSON.stringify(pubRow))
+noErrors(pf, 'Formulir permintaan publikasi')
+
+await login('medkom@himatifa.test')
+await waitPath('/admin/berita')
+check('Kadep Medkom: badge permintaan baru di sidebar', await call(function () {
+  const a = [...document.querySelectorAll('a')].find((x) => x.getAttribute('href') === '/medkom/permintaan')
+  return !!a && /\d/.test(a.textContent)
+}))
+const qf = await go('/medkom/permintaan')
+await waitUntil(function (title) { return document.body.innerText.includes(title) }, 10000, PUB_TITLE)
+await clickText(PUB_TITLE)
+await sleep(300)
+check('Kadep Medkom: brief & tautan WhatsApp pemohon tampil', await call(function () {
+  return document.body.innerText.includes('Butuh poster dan reels') && !!document.querySelector('a[href="https://wa.me/6281234567890"]')
+}))
+await call(function () { [...document.querySelectorAll('button[role="radio"]')].find((b) => b.textContent.trim() === 'Dikerjakan')?.click() })
+await fill('#req-assignee', 'Andi Desain')
+await fill('#req-note', 'Draft poster dikirim H-2 via WhatsApp.')
+await clickText('Simpan tindak lanjut')
+await sleep(1200)
+await clickText('Jadwalkan di kalender')
+await sleep(1200)
+const followed = await dbq(`select r.status, r.assignee, r.handled_by, p.platform, p.status as plan_status,
+    to_char(p.planned_at at time zone 'Asia/Jakarta', 'YYYY-MM-DD HH24:MI') as planned
+  from public.publication_requests r left join public.content_plans p on p.request_id = r.id where r.ticket = $1`, [pubTicket])
+check('Kadep Medkom: tindak lanjut tersimpan (Dikerjakan, PIC, penanggung jawab tercatat)',
+  followed[0]?.status === 'Dikerjakan' && followed[0]?.assignee === 'Andi Desain' && followed[0]?.handled_by === MEDKOM_ID, JSON.stringify(followed))
+check('Kadep Medkom: dijadwalkan di kalender pada tenggat 09:00 WIB (Reels, Produksi)',
+  followed[0]?.platform === 'Instagram Reels' && followed[0]?.plan_status === 'Produksi' && followed[0]?.planned === `${inFiveDays} 09:00`, JSON.stringify(followed))
+await shot('dash-permintaan-publikasi')
+noErrors(qf, 'Antrean permintaan')
+
+const kf = await go('/medkom/kalender')
+const shownInCalendar = await waitUntil(function (title) { return [...document.querySelectorAll('button')].some((b) => b.title.startsWith(title)) }, 10000, PUB_TITLE)
+const inThisMonth = inFiveDays.slice(0, 7) === new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 7)
+if (!shownInCalendar && !inThisMonth) await click('button[aria-label="Bulan berikutnya"]')
+check('Kalender: rencana dari permintaan tampil di tanggalnya', shownInCalendar || await waitUntil(function (title) {
+  return [...document.querySelectorAll('button')].some((b) => b.title.startsWith(title))
+}, 8000, PUB_TITLE))
+await click('button[aria-label^="Tambah rencana"]')
+await sleep(300)
+await fill('#plan-title', 'Konten E2E: Ucapan Hari Guru')
+await fill('#plan-link', 'javascript:alert(1)')
+await submitFormOf('#plan-title')
+await sleep(800)
+const badPlan = await dbq(`select count(*)::int as n from public.content_plans where title = 'Konten E2E: Ucapan Hari Guru'`)
+check('Kalender: tautan non-https ditolak sebelum disimpan', badPlan[0]?.n === 0, JSON.stringify(badPlan))
+await fill('#plan-link', 'https://instagram.com/p/e2e')
+await fill('#plan-platform', 'TikTok')
+await submitFormOf('#plan-title')
+await sleep(1200)
+const goodPlan = await dbq(`select platform, link, created_by from public.content_plans where title = 'Konten E2E: Ucapan Hari Guru'`)
+check('Kalender: rencana baru tersimpan atas nama Kadep', goodPlan[0]?.platform === 'TikTok' && goodPlan[0]?.created_by === MEDKOM_ID, JSON.stringify(goodPlan))
+await shot('dash-kalender-konten')
+noErrors(kf, 'Kalender konten')
+await go('/admin/berita')
+await logout()
+
+await clearCookies()
+await go('/permintaan-publikasi')
+await fill('input[aria-label="Nomor tiket permintaan"]', pubTicket.toLowerCase())
+await clickText('Lacak')
+const trackedOk = await waitUntil(function () { return !!document.querySelector('[data-testid="tracked-request"]') }, 10000)
+check('Publik: lacak tiket → status Dikerjakan + catatan Medkom, tanpa kontak pemohon', trackedOk && await call(function () {
+  const box = document.querySelector('[data-testid="tracked-request"]').innerText
+  return box.includes('Dikerjakan') && box.includes('Draft poster dikirim H-2') && !box.includes('081234567890')
+}))
+noErrors(from, 'Alur permintaan publikasi')
 
 // ---------------------------------------------------------------- 14. MFA: tantangan TOTP + kebijakan wajib MFA
 from = t.events.length

@@ -13,7 +13,8 @@ import { PGlite } from '@electric-sql/pglite'
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const SERVICE_KEY = process.env.E2E_SERVICE_KEY ?? 'e2e-service-key'
 
-const db = new PGlite()
+// Kolom DATE dikirim apa adanya ('YYYY-MM-DD') seperti PostgREST, bukan Date → timestamp UTC.
+const db = new PGlite({ parsers: { 1082: (value) => value } })
 await db.exec(fs.readFileSync(REPO + '/tests/db/supabase-stub.sql', 'utf8'))
 for (const f of fs.readdirSync(REPO + '/supabase/migrations').filter((f) => f.endsWith('.sql')).sort()) {
   await db.exec(fs.readFileSync(path.join(REPO, 'supabase/migrations', f), 'utf8'))
