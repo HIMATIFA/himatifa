@@ -17,6 +17,20 @@ function isExternal(href: string): boolean {
     }
 }
 
+const SITE_ORIGIN = 'https://himatifa.or.id'
+
+/** URL gambar yang boleh dirender: https absolut, atau path internal (diselesaikan ke origin situs). */
+function imageSrc(raw: string): string | null {
+    let url: URL
+    try {
+        url = new URL(raw, SITE_ORIGIN)
+    } catch {
+        return null
+    }
+    if (url.protocol !== 'https:') return null
+    return url.origin === SITE_ORIGIN && raw.startsWith('/') ? `${url.pathname}${url.search}` : url.href
+}
+
 function renderInline(nodes: Inline[], keyPrefix = 'i'): ReactNode[] {
     return nodes.map((node, index) => {
         const key = `${keyPrefix}-${index}`
@@ -97,11 +111,14 @@ function renderBlock(block: Block, index: number): ReactNode {
                     {renderInline(block.children, key)}
                 </blockquote>
             )
-        case 'image':
+        case 'image': {
+            // Lapis kedua di titik render: hanya https atau path internal yang dirender.
+            const src = imageSrc(block.src)
+            if (!src) return null
             return (
                 <figure key={key} className="mt-8">
                     <img
-                        src={block.src}
+                        src={src}
                         alt={block.alt}
                         loading="lazy"
                         decoding="async"
@@ -110,6 +127,7 @@ function renderBlock(block: Block, index: number): ReactNode {
                     {block.alt && <figcaption className="mt-2 text-center text-xs font-medium text-slate-500">{block.alt}</figcaption>}
                 </figure>
             )
+        }
         case 'hr':
             return <hr key={key} className="my-10 border-slate-200" />
     }

@@ -409,7 +409,7 @@ if (artikel[0]?.slug) {
       list: art.querySelectorAll('ul li').length,
       quote: !!art.querySelector('blockquote'),
       extBlank: ext?.target === '_blank' && /noopener/.test(ext?.rel ?? ''),
-      jsLinks: [...document.querySelectorAll('a')].filter((a) => a.href.toLowerCase().startsWith('javascript:')).length,
+      jsLinks: [...art.querySelectorAll('a')].filter((a) => !['https:', 'http:', 'mailto:'].includes(new URL(a.href).protocol)).length,
       scriptAsText: art.textContent.includes('<script>alert(1)</script>'),
       injected: [...art.querySelectorAll('script')].length,
       cover: [...art.querySelectorAll('img')].some((i) => /\/media\/berita-/.test(i.src)),
@@ -417,7 +417,7 @@ if (artikel[0]?.slug) {
   })
   check('Publik: isi artikel dirender (subjudul, tebal, daftar, kutipan)', body.h2 && body.bold && body.list === 2 && body.quote, JSON.stringify(body))
   check('Publik: tautan eksternal aman (tab baru + noopener)', body.extBlank, JSON.stringify(body))
-  check('Publik: tautan javascript: & tag <script> tidak pernah aktif', body.jsLinks === 0 && body.scriptAsText && body.injected === 0, JSON.stringify(body))
+  check('Publik: hanya tautan http(s)/mailto & tag <script> tidak pernah aktif', body.jsLinks === 0 && body.scriptAsText && body.injected === 0, JSON.stringify(body))
   check('Publik: sampul unggahan tampil', body.cover, JSON.stringify(body))
   await shot('publik-artikel-lengkap')
   noErrors(af, 'Artikel publik')
