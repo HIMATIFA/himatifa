@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, ArrowUpRight, Calendar, Newspaper, UserRound } from 'lucide-react'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { ArticleBody } from '@/components/content/ArticleBody'
+import { markdownToPlainText } from '@/lib/content/markdown'
 import {
     SITE_URL,
     absoluteUrl,
@@ -35,6 +37,13 @@ function formatTanggal(value: string | null): string | null {
     })
 }
 
+/** Deskripsi cadangan dari isi artikel bila ringkasan kosong (maks ±160 karakter). */
+function summarize(content: string | null | undefined): string | null {
+    const text = markdownToPlainText(content)
+    if (!text) return null
+    return text.length > 160 ? `${text.slice(0, 157).trimEnd()}…` : text
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = await params
     const article = await getPublishedBeritaBySlug(slug)
@@ -42,7 +51,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         return { title: 'Berita tidak ditemukan', robots: { index: false, follow: true } }
     }
 
-    const description = article.excerpt?.trim() || DEFAULT_DESCRIPTION
+    const description = article.excerpt?.trim() || summarize(article.content) || DEFAULT_DESCRIPTION
     const image = absoluteUrl(safeImageSrc(article.image) ?? DEFAULT_OG_IMAGE)
     const path = `/news/${slug}`
 
@@ -82,12 +91,16 @@ export default async function BeritaDetailPage({ params }: Props) {
     const image = safeImageSrc(article.image)
     const externalLink = safeExternalUrl(article.link)
     const fromKompasiana = isKompasianaUrl(externalLink)
+    const hasBody = Boolean(article.content?.trim())
+    const plainBody = hasBody ? markdownToPlainText(article.content) : ''
 
     const articleJsonLd = {
         '@context': 'https://schema.org',
         '@type': 'NewsArticle',
         headline: article.title.slice(0, 110),
-        description: article.excerpt || undefined,
+        description: article.excerpt || summarize(article.content) || undefined,
+        articleBody: plainBody || undefined,
+        wordCount: plainBody ? plainBody.split(' ').length : undefined,
         image: image ? [absoluteUrl(image)] : undefined,
         datePublished: isoDate(article.published_at),
         author: article.author
@@ -175,15 +188,28 @@ export default async function BeritaDetailPage({ params }: Props) {
                 </div>
 
                 {article.excerpt && (
-                    <p className="mt-6 whitespace-pre-line text-base leading-relaxed text-slate-700">{article.excerpt}</p>
+                    <p
+                        className={`mt-6 whitespace-pre-line text-base leading-relaxed ${
+                            hasBody ? 'font-medium text-slate-800' : 'text-slate-700'
+                        }`}
+                    >
+                        {article.excerpt}
+                    </p>
                 )}
 
+                {hasBody && <ArticleBody content={article.content} className="mt-2" />}
+
+                {(externalLink || !hasBody) && (
                 <div className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex sm:items-center sm:justify-between sm:gap-4">
                     <p className="text-sm font-medium text-slate-600">
                         {externalLink
-                            ? fromKompasiana
-                                ? 'Artikel lengkap dipublikasikan di akun Kompasiana resmi HIMATIFA.'
-                                : 'Artikel lengkap tersedia di tautan berikut.'
+                            ? hasBody
+                                ? fromKompasiana
+                                    ? 'Artikel ini juga dipublikasikan di akun Kompasiana resmi HIMATIFA.'
+                                    : 'Sumber atau tautan terkait artikel ini.'
+                                : fromKompasiana
+                                  ? 'Artikel lengkap dipublikasikan di akun Kompasiana resmi HIMATIFA.'
+                                  : 'Artikel lengkap tersedia di tautan berikut.'
                             : 'Artikel lengkap belum tersedia secara daring.'}
                     </p>
                     {externalLink && (
@@ -198,6 +224,7 @@ export default async function BeritaDetailPage({ params }: Props) {
                         </a>
                     )}
                 </div>
+                )}
 
                 <Link
                     href="/news"

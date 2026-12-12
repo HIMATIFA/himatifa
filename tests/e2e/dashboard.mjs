@@ -363,6 +363,66 @@ const social = await dbq(`select value->'social'->>'instagram' as ig, value->>'e
 check('Kadep Medkom: tautan Instagram tersimpan, profil lain utuh', social[0]?.ig === NEW_IG && !!social[0]?.email, JSON.stringify(social))
 await go('/contact')
 check('Kadep Medkom: tautan Instagram baru tampil di halaman publik', await call(function (h) { return [...document.querySelectorAll('a')].some((a) => a.href === h) }, NEW_IG))
+
+// Artikel lengkap ditulis di website (editor Markdown) + unggah sampul
+const ARTIKEL_TITLE = 'Artikel E2E: Isi Lengkap dari Editor'
+const artikelDir = fs.mkdtempSync(path.join(os.tmpdir(), 'himatifa-e2e-cover-'))
+const coverPng = path.join(artikelDir, 'sampul.png')
+fs.writeFileSync(coverPng, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
+await go('/admin/berita')
+await clickText('Tulis / Impor Berita')
+await sleep(400)
+await fill('input[placeholder^="Contoh: HIMATIFA Sukses Gelar"]', ARTIKEL_TITLE)
+await fillByLabel('Status Publikasi', 'Published')
+await fill('textarea[placeholder^="Tuliskan paragraf pembuka"]', 'Ringkasan artikel lengkap.')
+await fillByLabel('Isi Artikel', [
+  '## Jalannya Acara',
+  'Seminar diikuti **120 peserta** dari [Universitas Contoh](https://example.com/kampus).',
+  '',
+  '- Sesi pertama',
+  '- Sesi kedua',
+  '',
+  '> Teknologi harus memberdayakan.',
+  '',
+  'Tautan [berbahaya](javascript:alert(1)) dan <script>alert(1)</script> tetap teks.',
+].join('\n'))
+const coverDoc = await send('DOM.getDocument', { depth: -1, pierce: true })
+const coverNode = await send('DOM.querySelector', { nodeId: coverDoc.result.root.nodeId, selector: 'input[aria-label="Unggah gambar sampul"]' })
+await send('DOM.setFileInputFiles', { nodeId: coverNode.result.nodeId, files: [coverPng] })
+check('Editor: sampul terunggah ke Media Library', await waitUntil(function () {
+  const el = document.getElementById('berita-image'); return !!el && /storage\/v1\/object\/public\/media\/berita-/.test(el.value)
+}, 10000))
+await shot('dash-berita-editor')
+await submitFormOf('input[placeholder^="Contoh: HIMATIFA Sukses Gelar"]')
+await sleep(1500)
+const artikel = await dbq(`select slug, image, content from public.berita where title = $1`, [ARTIKEL_TITLE])
+check('Editor: isi artikel & sampul tersimpan', artikel[0]?.content?.includes('## Jalannya Acara') && /\/media\/berita-/.test(artikel[0]?.image ?? ''), JSON.stringify(artikel[0] ?? null).slice(0, 200))
+fs.rmSync(artikelDir, { recursive: true, force: true })
+if (artikel[0]?.slug) {
+  const af = await go('/news/' + artikel[0].slug)
+  const body = await call(function () {
+    const art = document.querySelector('article')
+    const ext = [...art.querySelectorAll('a')].find((a) => a.href === 'https://example.com/kampus')
+    return {
+      h2: [...art.querySelectorAll('h2')].some((h) => h.textContent === 'Jalannya Acara'),
+      bold: [...art.querySelectorAll('strong')].some((b) => b.textContent === '120 peserta'),
+      list: art.querySelectorAll('ul li').length,
+      quote: !!art.querySelector('blockquote'),
+      extBlank: ext?.target === '_blank' && /noopener/.test(ext?.rel ?? ''),
+      jsLinks: [...document.querySelectorAll('a')].filter((a) => a.href.toLowerCase().startsWith('javascript:')).length,
+      scriptAsText: art.textContent.includes('<script>alert(1)</script>'),
+      injected: [...art.querySelectorAll('script')].length,
+      cover: [...art.querySelectorAll('img')].some((i) => /\/media\/berita-/.test(i.src)),
+    }
+  })
+  check('Publik: isi artikel dirender (subjudul, tebal, daftar, kutipan)', body.h2 && body.bold && body.list === 2 && body.quote, JSON.stringify(body))
+  check('Publik: tautan eksternal aman (tab baru + noopener)', body.extBlank, JSON.stringify(body))
+  check('Publik: tautan javascript: & tag <script> tidak pernah aktif', body.jsLinks === 0 && body.scriptAsText && body.injected === 0, JSON.stringify(body))
+  check('Publik: sampul unggahan tampil', body.cover, JSON.stringify(body))
+  await shot('publik-artikel-lengkap')
+  noErrors(af, 'Artikel publik')
+}
+await go('/admin/berita')
 noErrors(from, 'Kadep Medkom')
 await go('/admin/berita')
 check('Kadep Medkom: logout', await logout())

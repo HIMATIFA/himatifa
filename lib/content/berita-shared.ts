@@ -15,6 +15,8 @@ export interface BeritaPublik {
     link: string | null
     excerpt: string | null
     published_at: string | null
+    /** Isi artikel (Markdown). Hanya dimuat di halaman detail. */
+    content?: string | null
 }
 
 /** Format slug dari dashboard admin (`generateSlug`): huruf kecil, angka, tanda hubung. */

@@ -12,6 +12,8 @@ export * from './berita-shared'
  */
 
 const COLUMNS = 'id, title, slug, category, author, image, link, excerpt, published_at'
+/** Detail juga memuat isi artikel (daftar & sitemap tidak butuh isi panjang). */
+const DETAIL_COLUMNS = `${COLUMNS}, content`
 // Anggaran waktu total per query (postgrest-js me-retry GET 1s/2s/4s saat jaringan gagal).
 const QUERY_TIMEOUT_MS = 5_000
 /** Batas atas baris yang diambil untuk daftar & sitemap (melindungi memori/latensi). */
@@ -55,7 +57,7 @@ export const getPublishedBeritaBySlug = cache(async (slug: string): Promise<Beri
     try {
         const { data, error } = await getPublicClient()
             .from('berita')
-            .select(COLUMNS)
+            .select(DETAIL_COLUMNS)
             .eq('slug', slug)
             .eq('status', 'Published')
             .order('published_at', { ascending: false, nullsFirst: false })
