@@ -32,6 +32,18 @@ const STATUS_STYLE: Record<PlanStatus, string> = {
 }
 
 const HTTPS_URL = /^https:\/\/[^\s"<>]+$/
+
+/** Tautan pratinjau yang aman dibuka: hanya https, dinormalisasi lewat URL parser. */
+function httpsHref(raw: string): string | null {
+    const value = raw.trim()
+    if (!HTTPS_URL.test(value)) return null
+    try {
+        const url = new URL(value)
+        return url.protocol === 'https:' ? url.href : null
+    } catch {
+        return null
+    }
+}
 const TZ = 'Asia/Jakarta'
 
 /** Tanggal (YYYY-MM-DD) dan jam (HH:mm) suatu waktu menurut WIB. */
@@ -152,6 +164,7 @@ export default function KalenderKontenPage() {
         fetchPlans()
     }
 
+    const linkPreview = form ? httpsHref(form.link) : null
     const monthLabel = new Date(Date.UTC(cursor.year, cursor.month, 1)).toLocaleDateString('id-ID', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
     return (
@@ -306,8 +319,8 @@ export default function KalenderKontenPage() {
                             <label htmlFor="plan-link" className="mb-1 block font-semibold text-slate-600">Tautan (draft / hasil tayang)</label>
                             <div className="flex gap-2">
                                 <input id="plan-link" type="url" maxLength={500} value={form.link} onChange={(e) => setForm({ ...form, link: e.target.value })} placeholder="https://..." className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3 py-2 outline-none focus:border-blue-600" />
-                                {HTTPS_URL.test(form.link.trim()) && (
-                                    <a href={form.link.trim()} target="_blank" rel="noopener noreferrer" aria-label="Buka tautan" className="grid place-items-center rounded-xl border border-slate-200 px-3 text-slate-500 hover:bg-slate-50">
+                                {linkPreview && (
+                                    <a href={linkPreview} target="_blank" rel="noopener noreferrer" aria-label="Buka tautan" className="grid place-items-center rounded-xl border border-slate-200 px-3 text-slate-500 hover:bg-slate-50">
                                         <ExternalLink className="size-3.5" />
                                     </a>
                                 )}
