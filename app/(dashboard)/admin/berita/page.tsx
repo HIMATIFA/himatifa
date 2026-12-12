@@ -22,10 +22,13 @@ import {
     Link2,
     CheckCircle2,
     Lock,
-    Send
+    Send,
+    Upload
 } from 'lucide-react'
 import { isKompasianaUrl } from '@/lib/content/berita-shared'
 import { useStaffRole } from '@/components/providers/StaffRoleProvider'
+import { MarkdownEditor } from '@/components/admin/MarkdownEditor'
+import { uploadContentImage } from '@/lib/media/upload-media'
 
 export type BeritaStatus = 'Published' | 'Review' | 'Draft' | 'Archived'
 
@@ -62,6 +65,7 @@ interface BeritaForm {
     image: string
     link: string
     excerpt: string
+    content: string
     published_at: string
 }
 
@@ -91,6 +95,7 @@ export default function AdminBeritaPage() {
     const [selectedItems, setSelectedItems] = useState<string[]>([])
 
     const [isModalOpen, setIsModalOpen] = useState(false)
+    const [isUploadingCover, setIsUploadingCover] = useState(false)
     const [formError, setFormError] = useState<string | null>(null)
     const [formData, setFormData] = useState<BeritaForm>({
         title: '',
@@ -101,6 +106,7 @@ export default function AdminBeritaPage() {
         image: '',
         link: '',
         excerpt: '',
+        content: '',
         published_at: new Date().toISOString().split('T')[0],
     })
 
@@ -181,6 +187,7 @@ export default function AdminBeritaPage() {
             image: '',
             link: '',
             excerpt: '',
+            content: '',
             published_at: new Date().toISOString().split('T')[0],
         })
         setIsModalOpen(true)
@@ -198,6 +205,7 @@ export default function AdminBeritaPage() {
             image: item.image || '',
             link: item.link || '',
             excerpt: item.excerpt || '',
+            content: item.content || '',
             published_at: item.published_at,
         })
         setIsModalOpen(true)
@@ -221,6 +229,7 @@ export default function AdminBeritaPage() {
             image: formData.image.trim() || null,
             link: formData.link.trim() || null,
             excerpt: formData.excerpt.trim() || null,
+            content: formData.content.trim() || null,
             published_at: formData.published_at || new Date().toISOString().split('T')[0],
         }
 
@@ -313,6 +322,22 @@ export default function AdminBeritaPage() {
             await fetchArticles()
         }
         setIsSaving(false)
+    }
+
+    const uploadImage = (file: File) => uploadContentImage(supabase, file, { prefix: 'berita' })
+
+    const handleCoverUpload = async (file: File | undefined) => {
+        if (!file) return
+        setFormError(null)
+        setIsUploadingCover(true)
+        const result = await uploadImage(file)
+        setIsUploadingCover(false)
+        if ('error' in result) {
+            setFormError(result.error)
+            return
+        }
+        setFormData((prev) => ({ ...prev, image: result.url }))
+        showCrudToast('Gambar sampul diunggah.', 'success')
     }
 
     const handleApprove = async (item: BeritaItem) => {
@@ -809,25 +834,74 @@ export default function AdminBeritaPage() {
                             </div>
 
                             <div>
-                                <label className="mb-1.5 block font-bold text-slate-700">URL Gambar Thumbnail</label>
-                                <input
-                                    type="url"
-                                    value={formData.image}
-                                    onChange={(e) => setFormData({ ...formData, image: e.target.value })}
-                                    placeholder="https://..."
-                                    className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
-                                />
+                                <label htmlFor="berita-image" className="mb-1.5 block font-bold text-slate-700">Gambar Sampul</label>
+                                <div className="flex items-start gap-3">
+                                    <div className="grid size-[52px] shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 text-slate-300">
+                                        {formData.image ? (
+                                            <img src={formData.image} alt="Pratinjau sampul" className="h-full w-full object-cover" />
+                                        ) : (
+                                            <ImageOff className="size-4" />
+                                        )}
+                                    </div>
+                                    <div className="min-w-0 flex-1 space-y-1.5">
+                                        <div className="flex gap-2">
+                                            <input
+                                                id="berita-image"
+                                                type="url"
+                                                value={formData.image}
+                                                onChange={(e) => setFormData({ ...formData, image: e.target.value })}
+                                                placeholder="https://... atau unggah gambar"
+                                                className="min-w-0 flex-1 rounded-xl border border-slate-200 px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
+                                            />
+                                            <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2.5 font-bold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700">
+                                                {isUploadingCover ? <Loader2 className="size-3.5 animate-spin" /> : <Upload className="size-3.5" />}
+                                                <span>Unggah</span>
+                                                <input
+                                                    type="file"
+                                                    accept="image/jpeg,image/png,image/webp"
+                                                    className="hidden"
+                                                    disabled={isUploadingCover}
+                                                    aria-label="Unggah gambar sampul"
+                                                    onChange={(e) => {
+                                                        handleCoverUpload(e.target.files?.[0])
+                                                        e.target.value = ''
+                                                    }}
+                                                />
+                                            </label>
+                                        </div>
+                                        <p className="text-[11px] text-slate-400">
+                                            JPG/PNG/WebP. Otomatis diperkecil ke WebP (maks 1600px) dan tersimpan di Media Library.
+                                        </p>
+                                    </div>
+                                </div>
                             </div>
 
                             <div>
                                 <label className="mb-1.5 block font-bold text-slate-700">Ringkasan Singkat (Excerpt)</label>
                                 <textarea
                                     rows={3}
+                                    maxLength={1000}
                                     value={formData.excerpt}
                                     onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
                                     placeholder="Tuliskan paragraf pembuka atau ringkasan berita yang tampil di kartu portal utama..."
                                     className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-medium text-slate-900 outline-none focus:border-blue-600"
                                 />
+                            </div>
+
+                            <div>
+                                <label htmlFor="berita-content" className="mb-1.5 block font-bold text-slate-700">
+                                    Isi Artikel
+                                </label>
+                                <MarkdownEditor
+                                    id="berita-content"
+                                    value={formData.content}
+                                    onChange={(content) => setFormData((prev) => ({ ...prev, content }))}
+                                    onUploadImage={uploadImage}
+                                    placeholder={'Tulis isi berita lengkap di sini.\n\n## Subjudul\nParagraf dipisahkan baris kosong.'}
+                                />
+                                <p className="mt-1 text-[11px] text-slate-400">
+                                    Opsional bila berita hanya merujuk ke Kompasiana. Bila diisi, artikel lengkap tampil langsung di website.
+                                </p>
                             </div>
 
                             {isStaf && (
