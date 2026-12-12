@@ -26,9 +26,11 @@ import {
     CalendarPlus,
     CheckCircle2,
     Loader2,
-    AlertCircle
+    AlertCircle,
+    Images
 } from 'lucide-react'
 import { useSiteFeatures } from '@/lib/content/use-site-profile'
+import { EventDocumentationModal, safeAlbum, safeGallery } from '@/components/content/EventDocumentationModal'
 
 interface AgendaPublik {
     id: string
@@ -42,6 +44,8 @@ interface AgendaPublik {
     description: string | null
     registration_open?: boolean
     registration_quota?: number | null
+    documentation_url?: string | null
+    gallery?: string[] | null
 }
 
 interface RegistrationSummary {
@@ -128,6 +132,7 @@ export default function EventsPage() {
     const [selectedCategory, setSelectedCategory] = useState('Semua')
     const [statusFilter, setStatusFilter] = useState<'semua' | 'aktif' | 'selesai'>('semua')
     const [activeModalEvent, setActiveModalEvent] = useState<AgendaPublik | null>(null)
+    const [docEvent, setDocEvent] = useState<AgendaPublik | null>(null)
     const [registeredSuccess, setRegisteredSuccess] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [registerError, setRegisterError] = useState<string | null>(null)
@@ -530,6 +535,16 @@ export default function EventsPage() {
                                                     Kegiatan Terlaksana
                                                 </span>
                                             )}
+                                            {isDone && (safeGallery(event.gallery).length > 0 || safeAlbum(event.documentation_url)) && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setDocEvent(event)}
+                                                    className="inline-flex w-full sm:w-auto items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/50 hover:text-blue-600 active:scale-[0.98] cursor-pointer"
+                                                >
+                                                    <Images className="size-3.5" />
+                                                    <span>Lihat Dokumentasi</span>
+                                                </button>
+                                            )}
                                         </div>
                                     </motion.article>
                                 )
@@ -753,6 +768,17 @@ export default function EventsPage() {
                             )}
                         </motion.div>
                     </div>
+                )}
+            </AnimatePresence>
+
+            <AnimatePresence>
+                {docEvent && (
+                    <EventDocumentationModal
+                        title={docEvent.title}
+                        gallery={safeGallery(docEvent.gallery)}
+                        albumUrl={safeAlbum(docEvent.documentation_url)}
+                        onClose={() => setDocEvent(null)}
+                    />
                 )}
             </AnimatePresence>
 

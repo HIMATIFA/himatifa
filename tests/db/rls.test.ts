@@ -437,6 +437,19 @@ describe('migration pada database production lama (legacy)', () => {
         legacy = await createDatabase({ legacy: true })
     })
 
+    it('CHECK role lama di profiles dihapus: role Medkominfo dapat dipasang', async () => {
+        const checks = (await legacy.query<{ conname: string }>(
+            `select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c'`)).rows.map((r) => r.conname)
+        expect(checks).not.toContain('profiles_role_check')
+        expect(checks).toContain('profiles_role_valid')
+        await legacy.query(`insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000aa', 'kadep@example.test')`)
+        const res = await asIdentity(legacy, service,
+            `insert into public.profiles (id, role, full_name) values ('00000000-0000-4000-8000-0000000000aa', 'medkom', 'Kadep') returning id`)
+        expect(res.error).toBeNull()
+        const bad = await asIdentity(legacy, service, `update public.profiles set role = 'superadmin' where id = '00000000-0000-4000-8000-0000000000aa'`)
+        expect(bad.error).toMatch(/check constraint/i)
+    })
+
     it('policy permisif lama terhapus: anon tidak lagi bisa membaca pesanan & aspirasi', async () => {
         expect((await asIdentity(legacy, anon, `select * from public.ekraf_orders`)).error).toMatch(PERMISSION)
         expect((await asIdentity(legacy, anon, `select * from public.aspirasi`)).error).toMatch(PERMISSION)

@@ -4,7 +4,8 @@ import { useState, useMemo } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { motion, AnimatePresence, type Variants } from 'framer-motion'
-import { showcaseProjects, type ProjectItem } from '@/app/data'
+import { type ProjectItem } from '@/app/data'
+import { useSiteContent } from '@/components/providers/SiteSettingsProvider'
 import {
     ArrowLeft,
     ExternalLink,
@@ -61,6 +62,9 @@ const cardVariants: Variants = {
 }
 
 export default function ShowcasePage() {
+    // Karya dikelola Medkominfo (bawaan: data lama bila belum diatur).
+    const { showcase } = useSiteContent()
+    const showcaseProjects: ProjectItem[] = useMemo(() => showcase.map((p, i) => ({ id: i + 1, ...p })), [showcase])
     const [searchQuery, setSearchQuery] = useState('')
     const [activeCategory, setActiveCategory] = useState('all')
     const [likes, setLikes] = useState<Record<number, number>>({ 1: 42, 2: 29, 3: 35 })
@@ -114,7 +118,7 @@ export default function ShowcasePage() {
 
             return matchTitle || matchDev || matchDesc || matchTags
         })
-    }, [searchQuery, activeCategory])
+    }, [searchQuery, activeCategory, showcaseProjects])
 
     return (
         <main className="min-h-screen bg-slate-50 text-slate-900 font-sans antialiased relative overflow-hidden">

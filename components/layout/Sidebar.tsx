@@ -26,7 +26,10 @@ import {
     History,
     Share2,
     Megaphone,
-    CalendarRange
+    CalendarRange,
+    BellRing,
+    LayoutTemplate,
+    Palette
 } from 'lucide-react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
@@ -322,6 +325,9 @@ export default function Sidebar({
                 { id: 'kalender', label: 'Kalender Konten', path: '/medkom/kalender', icon: CalendarRange },
                 { id: 'media', label: 'Media Library', path: '/admin/media', icon: ImageIcon },
                 { id: 'sosial', label: 'Media Sosial', path: '/medkom/sosial', icon: Share2, roles: ['admin', 'medkom'] },
+                { id: 'pengumuman', label: 'Pengumuman', path: '/medkom/pengumuman', icon: BellRing, roles: ['admin', 'medkom'] },
+                { id: 'konten', label: 'FAQ & Showcase', path: '/medkom/konten', icon: LayoutTemplate, roles: ['admin', 'medkom'] },
+                { id: 'brand-kit', label: 'Brand Kit', path: '/medkom/brand-kit', icon: Palette, roles: ['admin', 'medkom'] },
             ],
         },
         {

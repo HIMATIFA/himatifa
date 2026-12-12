@@ -95,6 +95,7 @@ const PAGES = [
   ['/bendum/kas', 'Kas'], ['/bendum/lpj', 'LPJ'], ['/sekum/lpj', 'LPJ'], ['/sekum/notulensi', 'Notulensi'],
   ['/sekum/presensi', 'Presensi'], ['/sekum/surat', 'Surat'], ['/medkom/sosial', 'Media Sosial'],
   ['/medkom/permintaan', 'Permintaan Publikasi'], ['/medkom/kalender', 'Kalender Konten'],
+  ['/medkom/pengumuman', 'Pengumuman'], ['/medkom/konten', 'FAQ & Showcase'], ['/medkom/brand-kit', 'Brand Kit'],
 ]
 const REDIRECTS = { '/bendum/lpj': '/sekum/lpj' } // LPJ bendahara memakai modul LPJ sekretariat
 for (const [p] of PAGES) {
@@ -308,7 +309,7 @@ from = t.events.length
 await login('stafmedkom@himatifa.test')
 check('Staf Medkom: login → /admin/berita', await waitPath('/admin/berita'), await pathname())
 check('Staf Medkom: menu aspirasi & pengaturan tidak tampil', !(await hasText('Aspirasi Masuk')) && !(await hasText('Pengaturan Web')))
-for (const p of ['/admin/aspirasi', '/admin/pesan', '/medkom/sosial', '/admin/pengaturan', '/bendum/kas']) {
+for (const p of ['/admin/aspirasi', '/admin/pesan', '/medkom/sosial', '/medkom/pengumuman', '/medkom/brand-kit', '/admin/pengaturan', '/bendum/kas']) {
   await go(p)
   check(`Staf Medkom: ${p} ditolak → /admin/berita`, (await pathname()).startsWith('/admin/berita'), await pathname())
 }
@@ -529,6 +530,117 @@ check('Publik: lacak tiket → status Dikerjakan + catatan Medkom, tanpa kontak 
   return box.includes('Dikerjakan') && box.includes('Draft poster dikirim H-2') && !box.includes('081234567890')
 }))
 noErrors(from, 'Alur permintaan publikasi')
+
+// ---------------------------------------------------------------- 13d. Konten situs Medkom: pengumuman, FAQ, showcase, brand kit, dokumentasi agenda
+from = t.events.length
+const brandBefore = await fetch(BASE + '/brand-kit')
+check('Brand kit: 404 sebelum diterbitkan', brandBefore.status === 404, String(brandBefore.status))
+await login('medkom@himatifa.test')
+await waitPath('/admin/berita')
+
+// F. Pengumuman
+const ANN = 'Open Recruitment Staf E2E dibuka sampai akhir bulan!'
+await go('/medkom/pengumuman')
+await click('input[aria-label="Tayangkan pengumuman"]')
+await fill('#ann-message', ANN)
+await fill('#ann-link', 'javascript:alert(1)')
+await fill('#ann-label', 'Daftar')
+await clickText('Simpan Pengumuman')
+await sleep(800)
+check('Pengumuman: tautan javascript: ditolak sebelum disimpan', await hasText('harus diawali https://') && (await dbq(`select count(*)::int as n from public.site_settings where key = 'announcement'`))[0].n === 0)
+await fill('#ann-link', '/events')
+await clickText('Simpan Pengumuman')
+await sleep(1500)
+const annRow = await dbq(`select value from public.site_settings where key = 'announcement'`)
+check('Pengumuman: tersimpan aktif', annRow[0]?.value?.active === true && annRow[0]?.value?.linkUrl === '/events', JSON.stringify(annRow))
+await shot('dash-pengumuman')
+await go('/')
+const bannerShown = await waitUntil(function (msg) { const r = document.querySelector('[aria-label="Pengumuman"]'); return !!r && r.textContent.includes(msg) && !!r.querySelector('a[href="/events"]') }, 10000, ANN)
+check('Publik: banner pengumuman tampil di beranda dengan tombol', bannerShown)
+await shot('publik-banner-pengumuman')
+await click('button[aria-label="Tutup pengumuman"]')
+await sleep(300)
+await go('/')
+await sleep(800)
+check('Publik: banner yang ditutup tidak muncul lagi', !(await call(function () { return !!document.querySelector('[aria-label="Pengumuman"]') })))
+
+// I. FAQ & showcase
+const FAQ_Q = 'Kapan Open Recruitment HIMATIFA E2E dibuka?'
+await go('/medkom/konten')
+await fill('input[aria-label="Pertanyaan 1"]', FAQ_Q)
+await clickText('Simpan FAQ')
+await sleep(1500)
+await shot('dash-konten')
+await go('/')
+check('Publik: FAQ beranda memakai isi dari Medkom', await waitUntil(function (q) { return document.body.innerText.includes(q) }, 10000, FAQ_Q))
+await go('/medkom/konten')
+await call(function () { [...document.querySelectorAll('button[aria-pressed]')].find((b) => b.textContent.includes('Showcase'))?.click() })
+await sleep(300)
+await fill('input[aria-label="Repositori karya 1"]', 'javascript:alert(1)')
+await clickText('Simpan Showcase')
+await sleep(800)
+check('Showcase: repositori javascript: ditolak', (await dbq(`select count(*)::int as n from public.site_settings where key = 'showcase'`))[0].n === 0 && await call(function () { return !!document.querySelector('[role="alert"]') }))
+await fill('input[aria-label="Repositori karya 1"]', 'https://github.com/himatifa/e2e')
+await fill('input[aria-label="Judul karya 1"]', 'Karya E2E Medkominfo')
+await clickText('Simpan Showcase')
+await sleep(1500)
+await go('/showcase')
+check('Publik: showcase memakai isi dari Medkom', await waitUntil(function () { return document.body.innerText.includes('Karya E2E Medkominfo') }, 10000))
+
+// J. Brand kit
+await go('/medkom/brand-kit')
+await clickText('Simpan & Terbitkan')
+await sleep(1500)
+await shot('dash-brand-kit')
+const bf = await go('/brand-kit')
+check('Publik: brand kit terbit (logo, palet, tipografi) & noindex', await call(function () {
+  const t = document.body.innerText
+  return t.includes('Palet Warna') && t.includes('#2563EB') && t.includes('Plus Jakarta Sans') && (document.querySelector('meta[name="robots"]')?.content ?? '').includes('noindex')
+}))
+await shot('publik-brand-kit')
+noErrors(bf, 'Brand kit publik')
+
+// E. Dokumentasi agenda
+const docDir = fs.mkdtempSync(path.join(os.tmpdir(), 'himatifa-e2e-doc-'))
+const docPng = path.join(docDir, 'makrab.png')
+fs.writeFileSync(docPng, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))
+await go('/admin/agenda')
+await waitUntil(function () { return document.body.innerText.includes('Makrab 2026') }, 10000)
+await call(function () {
+  const btn = [...document.querySelectorAll('button[title="Edit Agenda"]')].find((b) => {
+    let el = b
+    for (let i = 0; i < 8 && el; i++) { el = el.parentElement; if (el && el.textContent.includes('Makrab 2026') && !el.textContent.includes('Bakti Sosial')) return true }
+    return false
+  })
+  btn?.click()
+})
+await sleep(400)
+await fill('#agenda-album', 'https://drive.google.com/drive/folders/makrab-e2e')
+const docDom = await send('DOM.getDocument', { depth: -1, pierce: true })
+const docNode = await send('DOM.querySelector', { nodeId: docDom.result.root.nodeId, selector: 'input[aria-label="Unggah foto dokumentasi"]' })
+await send('DOM.setFileInputFiles', { nodeId: docNode.result.nodeId, files: [docPng] })
+check('Agenda: foto dokumentasi terunggah', await waitUntil(function () { return !!document.querySelector('img[alt="Foto dokumentasi"]') }, 10000))
+await submitFormOf('#agenda-album')
+await sleep(1500)
+fs.rmSync(docDir, { recursive: true, force: true })
+const docRow = await dbq(`select documentation_url, gallery from public.agenda where title = 'Makrab 2026'`)
+check('Agenda: album & galeri tersimpan', docRow[0]?.documentation_url === 'https://drive.google.com/drive/folders/makrab-e2e' && docRow[0]?.gallery?.length === 1 && /\/media\/agenda-/.test(docRow[0].gallery[0]), JSON.stringify(docRow))
+const ef = await go('/events')
+await waitUntil(function () { return document.body.innerText.includes('Lihat Dokumentasi') }, 10000)
+check('Publik: tombol dokumentasi hanya di agenda yang punya dokumentasi', await call(function () {
+  return [...document.querySelectorAll('button')].filter((b) => b.textContent.includes('Lihat Dokumentasi')).length === 1
+}))
+await clickText('Lihat Dokumentasi')
+const docModal = await waitUntil(function () {
+  const d = document.querySelector('[role="dialog"][aria-label="Dokumentasi Makrab 2026"]')
+  return !!d && !!d.querySelector('img[src*="/media/agenda-"]') && !!d.querySelector('a[href="https://drive.google.com/drive/folders/makrab-e2e"]')
+}, 8000)
+check('Publik: galeri dokumentasi & album tampil', docModal)
+await shot('publik-dokumentasi-agenda')
+noErrors(ef, 'Dokumentasi agenda')
+await go('/admin/berita')
+await logout()
+noErrors(from, 'Konten situs Medkom')
 
 // ---------------------------------------------------------------- 14. MFA: tantangan TOTP + kebijakan wajib MFA
 from = t.events.length
